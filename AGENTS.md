@@ -129,4 +129,6 @@ cargo clippy --all-targets
 - The hosted feed signs with the `PQREADY_FEED_KEY` secret of the `github-pages` environment; its public key is
   `PUBKEY` in the workflow and in INTEGRATION.md. GitHub turns off a public repository's scheduled workflows after
   60 days without a commit, and a release expires 14 days after its last renewal: push a commit or enable the
-  workflow again in the Actions tab before then.
+  workflow again in the Actions tab before then. GitHub can also be slow to start a schedule (none fired in the first
+  hours of this one): `gh workflow run feed.yml` publishes by hand, and disabling and enabling the workflow
+  registers its schedule again.

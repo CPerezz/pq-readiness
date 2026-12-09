@@ -12,9 +12,10 @@ How to add the alerts to a wallet or an app, and how to run your own feed.
 
 It follows the registry's `main`. Every 15 minutes [the feed workflow](.github/workflows/feed.yml) looks for a change
 in the registry or in the rules, then rebuilds, signs and deploys, and it renews a release a week before it expires.
-CI publishes without a person reading the diff; each run's summary says what changed. The key is a secret of this
-repository's Pages environment, read by one step of that workflow. The feed has no `POST /v1/check`: for that,
-[run your own server](#run-it-yourself).
+GitHub starts scheduled runs on a best-effort basis, so an update can come later; a missed run delays an update, and
+the live release still has at least a week to run. CI publishes without a person reading the diff; each run's summary
+says what changed. The key is a secret of this repository's Pages environment, read by one step of that workflow.
+The feed has no `POST /v1/check`: for that, [run your own server](#run-it-yourself).
 
 ## Hook it into a wallet
 
