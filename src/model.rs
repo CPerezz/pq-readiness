@@ -124,6 +124,8 @@ pub struct Template {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub body_many: Option<String>,
     pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub action_many: Option<String>,
     /// Alerts of this template fold into one line (holdings, many contracts).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fold: bool,

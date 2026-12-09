@@ -25,6 +25,9 @@ pub struct Rules {
     pub rules: Vec<Rule>,
     #[serde(rename = "template")]
     pub templates: BTreeMap<String, Template>,
+    /// How a project's slug is written where the slug alone gets it wrong ("opensea" -> "OpenSea").
+    #[serde(default)]
+    pub names: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -110,7 +113,7 @@ impl Rules {
             }
         }
         for (name, t) in &self.templates {
-            for text in [Some(&t.headline), t.headline_many.as_ref(), Some(&t.body), t.body_many.as_ref(), Some(&t.action)].into_iter().flatten() {
+            for text in [Some(&t.headline), t.headline_many.as_ref(), Some(&t.body), t.body_many.as_ref(), Some(&t.action), t.action_many.as_ref()].into_iter().flatten() {
                 for p in placeholders(text) {
                     if !PARAMS.contains(&p) {
                         return Err(format!("template {name}: unknown placeholder {{{p}}}"));
@@ -243,5 +246,6 @@ pub fn render(t: &Template, params: &BTreeMap<String, String>, count: usize) -> 
     let many = count > 1;
     let headline = t.headline_many.as_ref().filter(|_| many).unwrap_or(&t.headline);
     let body = t.body_many.as_ref().filter(|_| many).unwrap_or(&t.body);
-    (fill(headline, params), fill(body, params), fill(&t.action, params))
+    let action = t.action_many.as_ref().filter(|_| many).unwrap_or(&t.action);
+    (fill(headline, params), fill(body, params), fill(action, params))
 }

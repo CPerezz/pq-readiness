@@ -24,7 +24,7 @@
 # never a deployer's contract name, never a link, never a request to sign or send. "Turn the key off" is the step;
 # a plain EIP-7702 delegation keeps the key working.
 
-version = "2026-12-09.2"
+version = "2026-12-09.3"
 
 [changes.eip-8151]
 status = "draft"
@@ -555,7 +555,8 @@ headline_many = "Replace this key at {count} contracts before turning it off"
 headline = "A contract trusts this account's key as its {role}"
 body = "{Name} at {contract} accepts signatures from this account. If this account turned its ECDSA key off, {name} would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this."
 body_many = "These contracts accept signatures from this account. If this account turned its ECDSA key off, they would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this."
-action = "Nothing to do today. Before you turn this key off, replace it at each of them."
+action = "Nothing to do today. Before you turn this key off, replace it at {name}."
+action_many = "Nothing to do today. Before you turn this key off, replace it at each of them."
 fold = true
 headline_many = "{count} contracts trust this account's key"
 
@@ -694,3 +695,18 @@ body = "{Name} at {contract} can spend what this account approves, on orders sig
 action = "Prefer exact-amount approvals for this contract."
 fold = true
 headline_many = "Approvals of this account go to {count} contracts with quantum findings"
+
+# How project slugs are written where capitalising the slug gets it wrong.
+[names]
+"0xbow" = "0xbow"
+adi-chain = "ADI Chain"
+bitgo = "BitGo"
+cow-protocol = "CoW Protocol"
+etherfi = "ether.fi"
+kyberswap = "KyberSwap"
+layerzero = "LayerZero"
+opensea = "OpenSea"
+thirdweb = "thirdweb"
+tokenpocket = "TokenPocket"
+zerodev = "ZeroDev"
+zksync = "ZKsync"

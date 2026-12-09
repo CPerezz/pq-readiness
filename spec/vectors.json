@@ -79,7 +79,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -288,7 +288,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -429,7 +429,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -525,7 +525,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -670,7 +670,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -759,7 +759,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "biz-235f7d42-7702-own-key-only": {
@@ -808,7 +808,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, replace it at each of them.",
+          "action": "Nothing to do today. Before you turn this key off, replace it at Orderly Network.",
           "body": "Orderly Network at 0x816f...67e9 accepts signatures from this account. If this account turned its ECDSA key off, Orderly Network would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this.",
           "depends_on": [
             "eip-8151"
@@ -849,7 +849,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -939,7 +939,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -1030,7 +1030,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -1079,7 +1079,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, replace it at each of them.",
+          "action": "Nothing to do today. Before you turn this key off, replace it at the contract.",
           "body": "The contract at 0x4c69...4858 accepts signatures from this account. If this account turned its ECDSA key off, the contract would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this.",
           "depends_on": [
             "eip-8151"
@@ -1120,7 +1120,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "10kworldcup-4c69dbc3-rotate-signer-before-migrating": {
@@ -1208,7 +1208,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers": {
@@ -1296,7 +1296,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1382,7 +1382,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1467,7 +1467,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "proxy-225d3822-safe-owner-ecdsa-keys": {
@@ -1578,7 +1578,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1665,7 +1665,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1756,7 +1756,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1846,7 +1846,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1934,7 +1934,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1989,7 +1989,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -2050,7 +2050,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "aggregationrouterv6-11111112-lop-order-sig-scheme-select": {
@@ -2100,20 +2100,20 @@
       "alerts": [
         {
           "action": "Prefer exact-amount approvals for this contract.",
-          "body": "Opensea at 0x0000...b395 can spend what this account approves, on orders signed with ECDSA, which a quantum computer could forge. No such computer exists today.",
+          "body": "OpenSea at 0x0000...b395 can spend what this account approves, on orders signed with ECDSA, which a quantum computer could forge. No such computer exists today.",
           "depends_on": [],
           "finding": "seaport-000000000000-seaport-order-sig",
-          "headline": "Opensea would spend this approval on orders signed with today's keys",
+          "headline": "OpenSea would spend this approval on orders signed with today's keys",
           "id": "seaport-000000000000-seaport-order-sig:approved",
           "level": "info",
           "params": {
-            "Name": "Opensea",
+            "Name": "OpenSea",
             "category": "Forgeable by a quantum computer",
             "contract": "0x0000...b395",
             "count": "1",
             "date": "2026-11-18",
             "key": "0x0000...b395",
-            "name": "Opensea",
+            "name": "OpenSea",
             "note": "dependency",
             "role": "key"
           },
@@ -2138,7 +2138,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "seaport-000000000000-seaport-order-sig": {
@@ -2159,7 +2159,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-2",
           "pattern_words": "Accepts newer signatures but still also accepts today's (ECDSA) ones, which a quantum computer could forge.",
-          "project": "Opensea",
+          "project": "OpenSea",
           "severity": "HIGH",
           "status": "confirmed",
           "team_action": "Deploy a Seaport that checks account code before ecrecover, then close this version's channel on the OpenSea conduit.",
@@ -2261,7 +2261,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "aggregationrouterv6-11111112-lop-order-sig-scheme-select": {
@@ -2411,7 +2411,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2504,7 +2504,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2596,7 +2596,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2690,7 +2690,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "stakedaavev3-4da27a54-signed-shortcut-lost": {
@@ -2750,7 +2750,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -2813,7 +2813,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "dex2-7600977e-entry-by-own-signature-only": {
@@ -2905,7 +2905,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "paymentchannels-affa8300-signature-rechecked": {
@@ -2999,7 +2999,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -3086,20 +3086,20 @@
       "alerts": [
         {
           "action": "Prefer exact-amount approvals for this contract.",
-          "body": "Cow Protocol at 0x9008...ab41 can spend what this account approves, on orders signed with ECDSA, which a quantum computer could forge. No such computer exists today.",
+          "body": "CoW Protocol at 0x9008...ab41 can spend what this account approves, on orders signed with ECDSA, which a quantum computer could forge. No such computer exists today.",
           "depends_on": [],
           "finding": "gpv2settlement-9008d19f-cow-order-sig-scheme-select",
-          "headline": "Cow Protocol would spend this approval on orders signed with today's keys",
+          "headline": "CoW Protocol would spend this approval on orders signed with today's keys",
           "id": "gpv2settlement-9008d19f-cow-order-sig-scheme-select:approved",
           "level": "info",
           "params": {
-            "Name": "Cow Protocol",
+            "Name": "CoW Protocol",
             "category": "Forgeable by a quantum computer",
             "contract": "0x9008...ab41",
             "count": "1",
             "date": "2026-11-18",
             "key": "0x9008...ab41",
-            "name": "Cow Protocol",
+            "name": "CoW Protocol",
             "note": "dependency",
             "role": "key"
           },
@@ -3123,7 +3123,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -3144,7 +3144,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-2",
           "pattern_words": "Accepts newer signatures but still also accepts today's (ECDSA) ones, which a quantum computer could forge.",
-          "project": "Cow Protocol",
+          "project": "CoW Protocol",
           "severity": "HIGH",
           "status": "confirmed",
           "team_action": "Revoke allowances to the GPv2VaultRelayer or move funds to a fresh address; sign with Eip1271 or PreSign.",
@@ -3212,7 +3212,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3268,7 +3268,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -3294,7 +3294,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -3319,7 +3319,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -3337,7 +3337,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, replace it at each of them.",
+          "action": "Nothing to do today. Before you turn this key off, replace it at Orderly Network.",
           "body": "Orderly Network at 0x816f...67e9 accepts signatures from this account. If this account turned its ECDSA key off, Orderly Network would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this.",
           "depends_on": [
             "eip-8151"
@@ -3378,7 +3378,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3477,20 +3477,20 @@
       "alerts": [
         {
           "action": "Nothing to do now. Prefer exact-amount approvals to this contract.",
-          "body": "Opensea at 0x0000...b395 accepts orders signed with ECDSA. Signing this is no riskier today. Long term, a quantum computer could forge such signatures for an account whose key it recovered.",
+          "body": "OpenSea at 0x0000...b395 accepts orders signed with ECDSA. Signing this is no riskier today. Long term, a quantum computer could forge such signatures for an account whose key it recovered.",
           "depends_on": [],
           "finding": "seaport-000000000000-seaport-order-sig",
-          "headline": "Orders signed for Opensea use today's signatures",
+          "headline": "Orders signed for OpenSea use today's signatures",
           "id": "seaport-000000000000-seaport-order-sig:verifying",
           "level": "info",
           "params": {
-            "Name": "Opensea",
+            "Name": "OpenSea",
             "category": "Forgeable by a quantum computer",
             "contract": "0x0000...b395",
             "count": "1",
             "date": "2026-11-18",
             "key": "0x0000...b395",
-            "name": "Opensea",
+            "name": "OpenSea",
             "note": "dependency",
             "role": "key"
           },
@@ -3514,7 +3514,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "seaport-000000000000-seaport-order-sig": {
@@ -3535,7 +3535,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-2",
           "pattern_words": "Accepts newer signatures but still also accepts today's (ECDSA) ones, which a quantum computer could forge.",
-          "project": "Opensea",
+          "project": "OpenSea",
           "severity": "HIGH",
           "status": "confirmed",
           "team_action": "Deploy a Seaport that checks account code before ecrecover, then close this version's channel on the OpenSea conduit.",
@@ -3572,7 +3572,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {},
       "schema": 1,
@@ -3635,7 +3635,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "stakedaavev3-4da27a54-signed-shortcut-lost": {
@@ -3726,7 +3726,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "d89522f3edcb0674"
+        "version": "7ceb4053403dd1d1"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {

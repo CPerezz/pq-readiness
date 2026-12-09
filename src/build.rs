@@ -171,7 +171,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             team_action: g(9).map(|s| plain(&s)),
             impact: g(10),
             address,
-            project: g(12).map(|p| humanize(&p)),
+            project: g(12),
             contract_name: g(13),
             family: g(14),
             copies: r.get::<_, Option<i64>>(15).ok().flatten().unwrap_or(1).max(1) as u64,
@@ -407,7 +407,14 @@ pub fn build(o: &Opts) -> Result<Built, String> {
             families.entry(fam).or_default().push(c.finding.id.clone());
         }
     }
-    let findings: BTreeMap<String, Finding> = raw.cards.into_iter().map(|c| (c.finding.id.clone(), c.finding)).collect();
+    let findings: BTreeMap<String, Finding> = raw
+        .cards
+        .into_iter()
+        .map(|mut c| {
+            c.finding.project = c.finding.project.map(|p| rules.names.get(&p).cloned().unwrap_or_else(|| humanize(&p)));
+            (c.finding.id.clone(), c.finding)
+        })
+        .collect();
     if let Some(path) = &o.families {
         let file = std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
         for (i, line) in BufReader::new(flate2::read::GzDecoder::new(file)).lines().enumerate() {

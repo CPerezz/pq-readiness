@@ -2,7 +2,7 @@
  * The decision of `src/compose.rs`, on the device: the subjects of a request, the variant each link falls in, one
  * alert per finding, folded and ordered. `spec/vectors.json` holds cases both must answer alike.
  */
-import type { Account, Alert, CheckRequest, Finding, Kind, Report } from './types';
+import type { Account, Alert, CheckRequest, Finding, Kind, Report, State } from './types';
 
 export interface Rel {
   f: number;
@@ -27,6 +27,7 @@ export interface Template {
   headline_many?: string;
   body: string;
   body_many?: string;
+  action_many?: string;
   action: string;
   fold?: boolean;
 }
@@ -53,7 +54,7 @@ export interface Snapshot {
 
 export class BadRequest extends Error {}
 
-const STATES = ['eoa', 'delegated', 'key-off', 'keyed', 'contract', 'unknown'];
+const STATES: State[] = ['eoa', 'delegated', 'key-off', 'keyed', 'contract', 'unknown'];
 const INTENTS = ['view', 'transact', 'sign', 'migrate'];
 const LEVELS = ['critical', 'warning', 'info'];
 /** Which context speaks for a finding matched twice at one level (as in compose.rs). */
@@ -128,7 +129,7 @@ export function fill(text: string, params: Record<string, string>): string {
 }
 
 /** The account's state, and its delegate when the code names one. */
-export function accountState(a: Account, indicators: Indicator[]): [string, string | undefined] {
+export function accountState(a: Account, indicators: Indicator[]): [State, string | undefined] {
   if (a.state != null) {
     if (!STATES.includes(a.state)) throw new BadRequest(`account.state: ${JSON.stringify(a.state)} is not one of ${STATES.join(', ')}`);
     return [a.state, a.delegate ?? undefined];
@@ -139,8 +140,9 @@ export function accountState(a: Account, indicators: Indicator[]): [string, stri
     if (c === '0x') return ['eoa', undefined];
     for (const ind of indicators) {
       if (c.startsWith(ind.prefix) && (c.length - 2) / 2 === ind.len) {
+        if (!STATES.includes(ind.state as State)) throw new BadRequest(`indicator with an unknown state ${ind.state}`);
         const d = ind.delegate && c.length >= 48 ? '0x' + c.slice(8, 48) : undefined;
-        return [ind.state, a.delegate ?? d];
+        return [ind.state as State, a.delegate ?? d];
       }
     }
     return ['contract', a.delegate ?? undefined];
@@ -263,7 +265,7 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
       params,
       headline: fill(items.length > 1 && t.headline_many ? t.headline_many : t.headline, params),
       body: fill(items.length > 1 && t.body_many ? t.body_many : t.body, params),
-      action: fill(t.action, params),
+      action: fill(items.length > 1 && t.action_many ? t.action_many : t.action, params),
       rule: v.rule,
       relation: { context: sub.context, ...(sub.via ? { via: sub.via } : {}), kind: rel.k, ...(rel.r ? { role: rel.r } : {}), key: sub.key },
       depends_on: f.depends_on ?? [],

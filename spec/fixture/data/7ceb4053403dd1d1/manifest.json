@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "d89522f3edcb0674",
+  "version": "7ceb4053403dd1d1",
   "serial": 1796774400,
   "built_at": "2026-12-09T00:00:00Z",
   "expires_at": "2026-12-23T00:00:00Z",
@@ -9,9 +9,9 @@
   "registry_as_of": "2026-12-09T01:13:59+01:00",
   "layout": "snapshot",
   "snapshot": {
-    "path": "snapshot.d89522f3edcb0674.json",
-    "sha256": "d89522f3edcb0674934c9d5c250f980988d52956d7a0fe18f85ec07a23f3d9af",
-    "bytes": 60279
+    "path": "snapshot.7ceb4053403dd1d1.json",
+    "sha256": "7ceb4053403dd1d1cfc0faa32ed1b9acf3677262d218f2bf90d05ae4cda1db90",
+    "bytes": 60368
   },
   "changes": {
     "eip-8151": {

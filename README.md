@@ -26,6 +26,18 @@ throws. A report has `alerts` (each with `level` critical/warning/info, `when`, 
 `findings` they cite. `verdict` is never a positive state. Render text as text; build links with `learnMoreUrl`;
 show `FOOTER` under any list of alerts. Caps: `maxLevel`, `surfaces`.
 
+Rules a wallet should keep (they are why the demo looks the way it does):
+
+- A note never blocks a signature and never sits in the security engine's gate; it is a separate, grey-or-orange
+  line labelled "Quantum readiness".
+- Signing screens show only `surface: 'signing'` alerts (what the action reaches); the account's own notes live on
+  the account view. `critical` exists only for the wallet's own "turn the key off" flow and for an account whose
+  key is already off.
+- No alert means nothing to show: never a green "safe" state. `unavailable` means "could not check", never "clear".
+- Say why the user sees it (`relation`), the registry's own rating for the contract's team, and the state date.
+- No buttons that sign, send or approve inside an alert; "Learn more" goes to the pinned registry origin only.
+- Dismissals are stored by `id` and shown again when `rev` changes.
+
 The SDK downloads one signed snapshot a day (about 1.8 MB gzipped today) and looks everything up locally: nothing
 about the user leaves the device. `mode: 'api'` posts requests to the server instead.
 
