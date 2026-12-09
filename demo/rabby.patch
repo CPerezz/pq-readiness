@@ -1229,10 +1229,10 @@ index 0000000..58a001b
 +export type Result = Report | Unavailable;
 diff --git a/src/ui/component/PQReadiness/index.tsx b/src/ui/component/PQReadiness/index.tsx
 new file mode 100644
-index 0000000..cad62ac
+index 0000000..e5b31c1
 --- /dev/null
 +++ b/src/ui/component/PQReadiness/index.tsx
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,803 @@
 +// Quantum readiness notes in Rabby's UI: a strip on the dashboard, a row on signing screens, a drawer with the
 +// details, and a note on the EIP-7702 screen. Advisory only: nothing here gates a signature, and a failure here
 +// renders nothing rather than touching Rabby's own screens.
@@ -1255,13 +1255,36 @@ index 0000000..cad62ac
 +  type Result,
 +} from '@/background/service/pqReadiness/sdk';
 +
-+// Neutral surfaces: only the dot carries the level, so nothing here looks like Rabby's security engine, whose
-+// warnings gate the Sign button.
-+const LEVEL_STYLE: Record<Alert['level'], { dot: string; label: string; chip: string }> = {
-+  critical: { dot: 'bg-r-red-default', label: 'Act first', chip: 'text-r-red-default bg-r-neutral-card-2' },
-+  warning: { dot: 'bg-r-orange-default', label: 'Plan for it', chip: 'text-r-orange-default bg-r-neutral-card-2' },
-+  info: { dot: 'bg-r-neutral-foot', label: 'Note', chip: 'text-r-neutral-body bg-r-neutral-card-2' },
++// Colour by our level in Rabby's own palette (red, orange, blue): never its Safe green or Forbidden red, and always
++// under our own atom mark and label, so a note never reads as Rabby's security verdict, which gates Sign.
++const LEVEL_STYLE: Record<Alert['level'], { label: string; text: string; tint: string; solid: string; edge: string; line: string }> = {
++  critical: {
++    label: 'Act first',
++    text: 'text-r-red-default',
++    tint: 'bg-r-red-light',
++    solid: 'bg-r-red-default',
++    edge: 'border-r-red-default',
++    line: 'border-r-red-default/30',
++  },
++  warning: {
++    label: 'Plan for it',
++    text: 'text-r-orange-default',
++    tint: 'bg-r-orange-light',
++    solid: 'bg-r-orange-default',
++    edge: 'border-r-orange-default',
++    line: 'border-r-orange-default/30',
++  },
++  info: {
++    label: 'Note',
++    text: 'text-r-blue-default',
++    tint: 'bg-r-blue-light1',
++    solid: 'bg-r-blue-default',
++    edge: 'border-r-blue-default',
++    line: 'border-r-blue-default/30',
++  },
 +};
++
++const LEVELS: Alert['level'][] = ['critical', 'warning', 'info'];
 +
 +const WHEN_LABEL: Record<Alert['when'], string> = {
 +  now: 'Now',
@@ -1270,7 +1293,131 @@ index 0000000..cad62ac
 +  'long-term': 'Long term',
 +};
 +
-+const WHEN_ORDER: Alert['when'][] = ['now', 'before-key-off', 'before-fork', 'long-term'];
++// Line icons drawn here (24-unit grid, stroke in the current colour): no new asset files in Rabby.
++const PATHS = {
++  atom: (
++    <>
++      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
++      <ellipse cx="12" cy="12" rx="10" ry="4" />
++      <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)" />
++      <ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)" />
++    </>
++  ),
++  key: (
++    <>
++      <circle cx="7.5" cy="15.5" r="4.5" />
++      <path d="M10.7 12.3 21 2M16 7l3 3M18.5 4.5l2 2" />
++    </>
++  ),
++  keyoff: (
++    <>
++      <circle cx="7.5" cy="15.5" r="4.5" />
++      <path d="M10.7 12.3 21 2M16 7l3 3M18.5 4.5l2 2M2 2l20 20" />
++    </>
++  ),
++  lock: (
++    <>
++      <rect x="4" y="11" width="16" height="10" rx="2" />
++      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
++    </>
++  ),
++  gas: (
++    <>
++      <path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10" />
++      <path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3" />
++    </>
++  ),
++  pen: (
++    <>
++      <path d="M12 20h9" />
++      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
++    </>
++  ),
++  link: (
++    <>
++      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
++      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
++    </>
++  ),
++  wrench: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z" />,
++  coins: (
++    <>
++      <ellipse cx="9" cy="7" rx="6" ry="3" />
++      <path d="M3 7v4c0 1.7 2.7 3 6 3s6-1.3 6-3V7" />
++      <path d="M9 14v3c0 1.7 2.7 3 6 3s6-1.3 6-3v-4c0-1.6-2.4-2.9-5.5-3" />
++    </>
++  ),
++  user: (
++    <>
++      <circle cx="12" cy="8" r="4" />
++      <path d="M4 21a8 8 0 0 1 16 0" />
++    </>
++  ),
++  cube: (
++    <>
++      <path d="M21 16V8l-9-5-9 5v8l9 5 9-5Z" />
++      <path d="M3.3 7.5 12 12l8.7-4.5M12 22V12" />
++    </>
++  ),
++  send: (
++    <>
++      <path d="M22 2 11 13" />
++      <path d="M22 2 15 22l-4-9-9-4 20-7Z" />
++    </>
++  ),
++  code: <path d="m16 18 6-6-6-6M8 6l-6 6 6 6" />,
++  bolt: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />,
++  fork: (
++    <>
++      <circle cx="6" cy="5" r="2.5" />
++      <circle cx="6" cy="19" r="2.5" />
++      <circle cx="18" cy="7" r="2.5" />
++      <path d="M6 7.5v9M18 9.5c0 4.5-6.5 3.5-11 7.5" />
++    </>
++  ),
++  hourglass: <path d="M6 2h12M6 22h12M7 2v3a5 5 0 0 0 10 0V2M7 22v-3a5 5 0 0 1 10 0v3" />,
++  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
++  chevron: <path d="m9 18 6-6-6-6" />,
++};
++
++type IconName = keyof typeof PATHS;
++
++const Icon = ({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) => (
++  <svg
++    width={size}
++    height={size}
++    viewBox="0 0 24 24"
++    fill="none"
++    stroke="currentColor"
++    strokeWidth={1.8}
++    strokeLinecap="round"
++    strokeLinejoin="round"
++    className={clsx('flex-shrink-0', className)}
++    aria-hidden="true"
++  >
++    {PATHS[name]}
++  </svg>
++);
++
++/** The mark of an alert, from its template: what kind of thing it is about. */
++const iconOf = (a: Alert): IconName => {
++  const t = a.template;
++  if (t.includes('gas')) return 'gas';
++  if (t.includes('permit') || t.startsWith('shortcut') || t.startsWith('approved') || t.includes('voided')) return 'pen';
++  if (t.startsWith('own-key') || t.startsWith('new-delegate')) return 'link';
++  if (t === 'fixer') return 'wrench';
++  if (t.startsWith('party') || t.startsWith('self-signers') || t.startsWith('self-wallet')) return 'key';
++  if (t.startsWith('own-signature') || t.startsWith('entry')) return 'lock';
++  return 'atom';
++};
++
++/** When it matters, each with its own mark. */
++const WHEN_STOPS: { when: Alert['when']; icon: IconName; label: string }[] = [
++  { when: 'now', icon: 'bolt', label: 'Now' },
++  { when: 'before-key-off', icon: 'key', label: 'Before key off' },
++  { when: 'before-fork', icon: 'fork', label: 'If EIP-8151 ships' },
++  { when: 'long-term', icon: 'hourglass', label: 'Long term' },
++];
 +
 +const short = (a: string) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 +
@@ -1311,87 +1458,225 @@ index 0000000..cad62ac
 +/** The first `n` names and how many more. */
 +const upTo = (names: string[], n: number) => (names.length > n ? `${names.slice(0, n).join(', ')} and ${names.length - n} more` : names.join(', '));
 +
-+const Chip = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-+  <span className={clsx('inline-flex items-center px-[6px] h-[18px] rounded-[4px] text-[11px] font-medium', className)}>
-+    {children}
++type Node = { icon: IconName; label: string; sub?: string; you?: boolean };
++
++/**
++ * Who is tied to what, as nodes and the verbs between them: the picture of the SDK's `whyText`, which stays its
++ * spoken form (the picture's label). Through shared code the card is about another account: no project is named.
++ */
++function picture(a: Alert, findings: Record<string, Finding>, labels?: Record<string, string>): { nodes: Node[]; verbs: string[] } {
++  const f = findings[a.finding];
++  const r = a.relation;
++  const own = f?.address || '';
++  const you: Node = { icon: 'user', label: 'You', you: true };
++  const contract = (address: string): Node =>
++    f?.project && address === own ? { icon: 'cube', label: f.project, sub: short(address) } : { icon: 'cube', label: short(address) };
++  const logic: Node = { icon: 'code', label: /^0x[0-9a-f]{64}$/.test(r.key) ? 'Listed code' : short(r.key) };
++  const tx: Node = { icon: 'send', label: 'This transaction' };
++  const sig: Node = { icon: 'pen', label: 'This signature' };
++  switch (r.context) {
++    case 'self':
++      if (r.kind === 'party') {
++        if (r.role === 'fixer') return { nodes: [you, contract(own)], verbs: ['can change'] };
++        if (r.role === 'recent') return { nodes: [you, contract(own)], verbs: ['signed its latest check'] };
++        const role = r.role === 'member' ? 'a member' : r.role === 'owner' ? 'an owner' : 'a signer';
++        return { nodes: [contract(own), { icon: 'key', label: 'Your key', you: true }], verbs: [`trusts as ${role}`] };
++      }
++      return r.kind === 'runs' ? { nodes: [you, logic], verbs: ['runs'] } : { nodes: [], verbs: [] };
++    case 'delegate':
++      return { nodes: [you, logic], verbs: ['runs'] };
++    case 'new_delegate':
++      return { nodes: [you, logic], verbs: ['would delegate to'] };
++    case 'target':
++      if (r.kind === 'component') return { nodes: [tx, { icon: 'cube', label: short(r.key) }, contract(own)], verbs: ['calls', 'relies on'] };
++      return { nodes: [tx, contract(r.key)], verbs: [r.via === 'recipient' ? 'sends to' : 'calls'] };
++    case 'verifying':
++      return { nodes: [sig, contract(r.key)], verbs: ['is for'] };
++    case 'approved':
++      if (r.via === 'message') return { nodes: [sig, contract(r.key)], verbs: ['lets it spend'] };
++      return { nodes: [r.via ? tx : you, contract(r.key)], verbs: [r.via ? 'approves' : 'approved'] };
++    case 'holding': {
++      const symbol = labels?.[r.key.toLowerCase()];
++      return { nodes: [you, { icon: 'coins', label: symbol || short(r.key), sub: symbol ? short(r.key) : undefined }], verbs: ['holds'] };
++    }
++    default:
++      return { nodes: [], verbs: [] };
++  }
++}
++
++const Picture = ({ a, findings, labels }: { a: Alert; findings: Record<string, Finding>; labels?: Record<string, string> }) => {
++  const { nodes, verbs } = picture(a, findings, labels);
++  const why = whyText(a, findings, labels);
++  if (nodes.length < 2) return <div className="text-[12px] leading-[16px] text-r-neutral-foot py-[6px]">{why}</div>;
++  const s = LEVEL_STYLE[a.level];
++  return (
++    <div role="img" aria-label={why} title={why} className="flex items-start py-[8px]">
++      {nodes.map((n, i) => (
++        <React.Fragment key={i}>
++          {i > 0 && (
++            <div className="flex-1 flex flex-col items-center pt-[3px] min-w-[40px]">
++              <div className="text-[10px] leading-[12px] text-r-neutral-foot text-center mb-[3px]">{verbs[i - 1]}</div>
++              <div className={clsx('w-full flex items-center', s.text)}>
++                <div className={clsx('flex-1 border-t-[2px] border-dashed', s.edge)} />
++                <Icon name="chevron" size={12} className="-ml-[4px]" />
++              </div>
++            </div>
++          )}
++          <div className="flex flex-col items-center w-[72px]">
++            <div
++              className={clsx(
++                'w-[36px] h-[36px] rounded-full flex items-center justify-center',
++                n.you ? clsx(s.solid, 'text-white') : 'bg-r-neutral-card-2 text-r-neutral-title1'
++              )}
++            >
++              <Icon name={n.icon} size={18} />
++            </div>
++            <div
++              className={clsx(
++                'mt-[4px] text-[11px] leading-[13px] font-medium text-r-neutral-title1 text-center',
++                n.label.startsWith('0x') ? 'whitespace-nowrap' : 'break-words max-w-[72px]'
++              )}
++            >
++              {n.label}
++            </div>
++            {n.sub && <div className="text-[10px] leading-[12px] text-r-neutral-foot">{n.sub}</div>}
++          </div>
++        </React.Fragment>
++      ))}
++    </div>
++  );
++};
++
++/** When it matters: four marks, the alert's own one lit in its level's colour. */
++const When = ({ a }: { a: Alert }) => {
++  const s = LEVEL_STYLE[a.level];
++  return (
++    <div className="flex gap-[4px]" aria-label={`When it matters: ${WHEN_LABEL[a.when]}`}>
++      {WHEN_STOPS.map((w) => {
++        const on = w.when === a.when;
++        return (
++          <div
++            key={w.when}
++            className={clsx('flex-1 flex flex-col items-center rounded-[6px] py-[5px] px-[2px]', on ? clsx(s.tint, s.text) : 'text-r-neutral-foot opacity-40')}
++          >
++            <Icon name={w.icon} size={14} />
++            <div className={clsx('mt-[2px] text-[10px] leading-[12px] text-center', on && 'font-medium')}>{w.label}</div>
++          </div>
++        );
++      })}
++    </div>
++  );
++};
++
++/** How many open notes of each level, as small coloured counts. */
++const Counts = ({ list }: { list: Alert[] }) => (
++  <span className="flex items-center gap-[3px]">
++    {LEVELS.map((l) => {
++      const n = list.filter((a) => a.level === l).length;
++      return n ? (
++        <span key={l} className={clsx('min-w-[18px] h-[18px] px-[5px] rounded-full text-[11px] leading-[18px] font-medium text-white text-center', LEVEL_STYLE[l].solid)}>
++          {n}
++        </span>
++      ) : null;
++    })}
 +  </span>
 +);
 +
++/** One alert: its mark and headline; opened, the picture of why, when it matters and what to do; the words behind
++ * "More details". */
 +const AlertCard = ({
 +  a,
 +  findings,
 +  labels,
 +  onDismiss,
 +  dismissed,
++  open,
++  onToggle,
 +}: {
 +  a: Alert;
 +  findings: Record<string, Finding>;
 +  labels?: Record<string, string>;
 +  onDismiss?(a: Alert): void;
 +  dismissed?: boolean;
++  open: boolean;
++  onToggle(): void;
 +}) => {
 +  const f = findings[a.finding];
-+  const [open, setOpen] = useState(false);
++  const [details, setDetails] = useState(false);
++  const s = LEVEL_STYLE[a.level];
 +  const others = (a.also || []).map((id) => findings[id]).filter(Boolean);
 +  const lists = a.template.startsWith('holding') || a.template.startsWith('party') || a.template === 'fixer' || a.template.startsWith('approved');
 +  // Through shared code the card is about another account that runs it: say so, and name no project for it.
 +  const shared = a.relation.kind === 'runs';
 +  return (
-+    <div className={clsx('rounded-[8px] p-[12px] mb-[8px] bg-r-neutral-card-1', dismissed && 'opacity-60')}>
-+      <div className="flex items-center gap-[6px] mb-[6px]">
-+        <span className={clsx('w-[8px] h-[8px] rounded-full', LEVEL_STYLE[a.level].dot)} />
-+        <Chip className={LEVEL_STYLE[a.level].chip}>{LEVEL_STYLE[a.level].label}</Chip>
-+        <Chip className="bg-r-neutral-card-2 text-r-neutral-foot">{WHEN_LABEL[a.when]}</Chip>
-+      </div>
-+      <div className="text-[14px] leading-[18px] font-medium text-r-neutral-title1 mb-[4px]">{a.headline}</div>
-+      <div className="text-[13px] leading-[17px] text-r-neutral-body mb-[6px]">{a.body}</div>
-+      <div className="text-[13px] leading-[17px] text-r-neutral-title1 mb-[6px]">
-+        <span className="font-medium">What you can do: </span>
-+        {a.action}
-+      </div>
-+      <div className="text-[12px] leading-[16px] text-r-neutral-foot mb-[4px]">Why you see this: {whyText(a, findings, labels)}</div>
-+      {others.length > 0 && (
-+        <div className="text-[12px] leading-[16px] text-r-neutral-foot mb-[4px]">
-+          {lists ? 'Covers: ' : shared ? 'Other accounts in the registry that run this code: ' : 'Same issue in the registry also for: '}
-+          {upTo(
-+            (lists ? [f, ...others] : others)
-+              .filter(Boolean)
-+              .map((o) => (labels?.[o.address] ? named(o.address, labels) : o.project && !shared ? `${o.project} (${short(o.address)})` : short(o.address))),
-+            6
-+          )}
-+        </div>
-+      )}
-+      {f && (
-+        <div className="text-[12px] leading-[16px] text-r-neutral-foot">
-+          {provenance(a, findings)}{' '}
-+          <button className="text-r-blue-default" onClick={() => setOpen(!open)}>
-+            {open ? 'Hide' : 'Registry card'}
-+          </button>
-+        </div>
-+      )}
-+      {open && f && (
-+        <div className="mt-[6px] p-[8px] rounded-[6px] bg-r-neutral-card-2 text-[12px] leading-[16px] text-r-neutral-body">
-+          <div className="text-r-neutral-foot mb-[2px]">
-+            {shared ? `About another account that runs this code (${short(f.address)}), written for its team:` : 'Registry text, written for the contract\'s team:'}
++    <div className={clsx('rounded-[10px] mb-[8px] bg-r-neutral-card-1 border-l-[4px] overflow-hidden', s.edge, dismissed && 'opacity-60')}>
++      <button type="button" aria-expanded={open} onClick={onToggle} className="w-full flex items-center gap-[10px] p-[12px] text-left">
++        <span className={clsx('w-[34px] h-[34px] rounded-full flex items-center justify-center flex-shrink-0', s.tint, s.text)}>
++          <Icon name={iconOf(a)} size={18} />
++        </span>
++        <span className="flex-1 min-w-0">
++          <span className={clsx('block text-[11px] leading-[14px] font-medium', s.text)}>{s.label}</span>
++          <span className="block text-[14px] leading-[18px] font-medium text-r-neutral-title1">{a.headline}</span>
++        </span>
++        <Icon name="chevron" size={16} className={clsx('text-r-neutral-foot transition-transform', open && 'rotate-90')} />
++      </button>
++      {open && (
++        <div className="px-[12px] pb-[12px]">
++          <Picture a={a} findings={findings} labels={labels} />
++          <When a={a} />
++          <div className={clsx('flex gap-[8px] mt-[10px] p-[10px] rounded-[8px]', s.tint)}>
++            <Icon name="arrow" size={16} className={clsx('mt-[1px]', s.text)} />
++            <div>
++              <div className="text-[11px] leading-[14px] font-medium text-r-neutral-foot">What you can do</div>
++              <div className="text-[13px] leading-[17px] text-r-neutral-title1">{a.action}</div>
++            </div>
 +          </div>
-+          <div className="font-medium text-r-neutral-title1 mb-[2px]">{f.title}</div>
-+          {f.what_happens && <div className="mb-[4px]">{f.what_happens}</div>}
-+          <a className="text-r-blue-default" href={learnMoreUrl(f)} target="_blank" rel="noopener noreferrer">
-+            Open in the registry (ethereum.github.io)
-+          </a>
-+        </div>
-+      )}
-+      {onDismiss && !dismissed && (
-+        <div className="flex justify-end mt-[8px]">
-+          <button className="text-[12px] text-r-blue-default font-medium" onClick={() => onDismiss(a)}>
-+            Got it
-+          </button>
++          <div className="flex items-center justify-between mt-[8px]">
++            <button type="button" className="text-[12px] text-r-blue-default font-medium" onClick={() => setDetails(!details)}>
++              {details ? 'Fewer details' : 'More details'}
++            </button>
++            {onDismiss && !dismissed && (
++              <button type="button" className="text-[12px] text-r-blue-default font-medium" onClick={() => onDismiss(a)}>
++                Got it
++              </button>
++            )}
++          </div>
++          {details && (
++            <div className="mt-[8px] text-[12px] leading-[16px] text-r-neutral-body">
++              <div className="text-[13px] leading-[17px] mb-[6px]">{a.body}</div>
++              {others.length > 0 && (
++                <div className="text-r-neutral-foot mb-[6px]">
++                  {lists ? 'Covers: ' : shared ? 'Other accounts in the registry that run this code: ' : 'Same issue in the registry also for: '}
++                  {upTo(
++                    (lists ? [f, ...others] : others)
++                      .filter(Boolean)
++                      .map((o) => (labels?.[o.address] ? named(o.address, labels) : o.project && !shared ? `${o.project} (${short(o.address)})` : short(o.address))),
++                    6
++                  )}
++                </div>
++              )}
++              {f && (
++                <div className="p-[8px] rounded-[6px] bg-r-neutral-card-2">
++                  <div className="text-r-neutral-foot mb-[2px]">
++                    {shared ? `About another account that runs this code (${short(f.address)}), written for its team:` : "Registry text, written for the contract's team:"}
++                  </div>
++                  <div className="font-medium text-r-neutral-title1 mb-[2px]">{f.title}</div>
++                  {f.what_happens && <div className="mb-[4px]">{f.what_happens}</div>}
++                  <a className="text-r-blue-default" href={learnMoreUrl(f)} target="_blank" rel="noopener noreferrer">
++                    Open in the registry (ethereum.github.io)
++                  </a>
++                </div>
++              )}
++            </div>
++          )}
++          {f && <div className="mt-[8px] text-[11px] leading-[14px] text-r-neutral-foot">{provenance(a, findings)}</div>}
 +        </div>
 +      )}
 +    </div>
 +  );
 +};
 +
++/** The alerts as a list where one opens at a time (the first, at first), with a count per level on top. */
 +const AlertList = ({
 +  report,
 +  dismissed,
@@ -1402,26 +1687,41 @@ index 0000000..cad62ac
 +  onDismiss?(a: Alert): void;
 +}) => {
 +  const isDone = (a: Alert) => !!dismissed && dismissed[a.id] === a.rev;
-+  const groups = WHEN_ORDER.map((w) => [w, report.alerts.filter((a) => a.when === w && !isDone(a))] as const).filter(
-+    ([, list]) => list.length
-+  );
++  const live = report.alerts.filter((a) => !isDone(a));
 +  const done = report.alerts.filter(isDone);
++  const [openId, setOpenId] = useState<string | undefined>(live[0]?.id);
++  const card = (a: Alert, wasDone?: boolean) => (
++    <AlertCard
++      key={a.id}
++      a={a}
++      findings={report.findings}
++      labels={report.labels}
++      onDismiss={wasDone ? undefined : onDismiss}
++      dismissed={wasDone}
++      open={openId === a.id}
++      onToggle={() => setOpenId(openId === a.id ? undefined : a.id)}
++    />
++  );
 +  return (
 +    <div>
-+      {groups.map(([w, list]) => (
-+        <div key={w} className="mb-[8px]">
-+          <div className="text-[12px] font-medium text-r-neutral-foot uppercase mb-[6px]">{WHEN_LABEL[w]}</div>
-+          {list.map((a) => (
-+            <AlertCard key={a.id} a={a} findings={report.findings} labels={report.labels} onDismiss={onDismiss} />
-+          ))}
++      {live.length > 1 && (
++        <div className="flex flex-wrap gap-[6px] mb-[10px]">
++          {LEVELS.map((l) => {
++            const n = live.filter((a) => a.level === l).length;
++            return n ? (
++              <span key={l} className={clsx('inline-flex items-center gap-[5px] h-[22px] px-[8px] rounded-full text-[12px] font-medium', LEVEL_STYLE[l].tint, LEVEL_STYLE[l].text)}>
++                <span className={clsx('w-[6px] h-[6px] rounded-full', LEVEL_STYLE[l].solid)} />
++                {n} × {LEVEL_STYLE[l].label}
++              </span>
++            ) : null;
++          })}
 +        </div>
-+      ))}
++      )}
++      {live.map((a) => card(a))}
 +      {done.length > 0 && (
 +        <div className="mb-[8px]">
 +          <div className="text-[12px] font-medium text-r-neutral-foot uppercase mb-[6px]">Reviewed</div>
-+          {done.map((a) => (
-+            <AlertCard key={a.id} a={a} findings={report.findings} labels={report.labels} dismissed />
-+          ))}
++          {done.map((a) => card(a, true))}
 +        </div>
 +      )}
 +      {report.alerts.length === 0 && (
@@ -1497,7 +1797,12 @@ index 0000000..cad62ac
 +      height={540}
 +      closable
 +      isSupportDarkMode
-+      title={showMigration ? 'Before turning the key off' : title}
++      title={
++        <span className="inline-flex items-center gap-[6px]">
++          <Icon name="atom" size={18} className="text-r-blue-default" />
++          {showMigration ? 'Before turning the key off' : title}
++        </span>
++      }
 +      bodyStyle={{ padding: '0 16px 16px', overflowY: 'auto' }}
 +    >
 +      {!showMigration && (
@@ -1522,9 +1827,15 @@ index 0000000..cad62ac
 +      )}
 +      {showMigration && (
 +        <>
-+          <div className="text-[12px] leading-[16px] text-r-neutral-foot mb-[8px]">
-+            Preview. Turning the key off means this account stops signing with ECDSA and uses post-quantum authorisation. It is not
-+            possible on mainnet today, and EIP-8151 is a draft. This list is what would need doing first.
++          <div className="flex gap-[10px] items-start p-[10px] rounded-[8px] bg-r-neutral-card-1 mb-[10px]">
++            <span className="w-[34px] h-[34px] rounded-full flex items-center justify-center flex-shrink-0 bg-r-neutral-card-2 text-r-neutral-title1">
++              <Icon name="keyoff" size={18} />
++            </span>
++            <div className="text-[12px] leading-[16px] text-r-neutral-foot">
++              <span className="font-medium text-r-neutral-title1">Preview. </span>
++              Turning the key off means this account stops signing with ECDSA and uses post-quantum authorisation. It is not
++              possible on mainnet today, and EIP-8151 is a draft. This list is what would need doing first.
++            </div>
 +          </div>
 +          {loading && <div className="text-[13px] text-r-neutral-body">Checking...</div>}
 +          {m && (
@@ -1586,24 +1897,27 @@ index 0000000..cad62ac
 +  );
 +  if (!r || open.length === 0) return visible ? drawer : null;
 +  const top = open[0];
++  const s = LEVEL_STYLE[top.level];
 +  return (
 +    <>
 +      <div
-+        className={clsx('mx-[16px] mt-[10px] mb-[2px] px-[12px] py-[8px] rounded-[8px] cursor-pointer bg-r-neutral-card-1', className)}
++        className={clsx('mx-[16px] mt-[10px] mb-[2px] px-[12px] py-[10px] rounded-[10px] cursor-pointer border', s.tint, s.line, className)}
 +        onClick={() => setVisible(true)}
 +        data-testid="pq-account-banner"
 +      >
-+        <div className="flex items-center gap-[8px]">
-+          <span className={clsx('w-[8px] h-[8px] rounded-full flex-shrink-0', LEVEL_STYLE[top.level].dot)} />
++        <div className="flex items-center gap-[10px]">
++          <span className={clsx('w-[30px] h-[30px] rounded-full flex items-center justify-center text-white flex-shrink-0', s.solid)}>
++            <Icon name={iconOf(top)} size={17} />
++          </span>
 +          <div className="flex-1 min-w-0">
-+            <div className="text-[11px] leading-[14px] font-medium text-r-neutral-foot">
-+              Quantum readiness · Ethereum · {open.length} {open.length === 1 ? 'note' : 'notes'}
++            <div className="flex items-center gap-[4px] text-[11px] leading-[14px] font-medium text-r-neutral-foot">
++              <Icon name="atom" size={11} />
++              Quantum readiness
 +            </div>
-+            <div className={clsx('text-[13px] leading-[17px] truncate text-r-neutral-title1', top.level !== 'info' && 'font-medium')}>
-+              {top.headline}
-+            </div>
++            <div className="text-[13px] leading-[17px] truncate text-r-neutral-title1 font-medium">{top.headline}</div>
 +          </div>
-+          <span className="text-[16px] text-r-neutral-foot">›</span>
++          <Counts list={open} />
++          <Icon name="chevron" size={16} className="text-r-neutral-foot" />
 +        </div>
 +      </div>
 +      {drawer}
@@ -1644,24 +1958,28 @@ index 0000000..cad62ac
 +  const alerts = r ? r.alerts.filter((a) => a.surface === 'signing') : [];
 +  if (!r || alerts.length === 0) return null;
 +  const top = alerts[0];
++  const s = LEVEL_STYLE[top.level];
 +  const shown = { ...r, alerts };
 +  return (
 +    <>
 +      <div
-+        className="mt-[12px] px-[12px] py-[10px] rounded-[8px] cursor-pointer bg-r-neutral-card-1"
++        className={clsx('mt-[12px] px-[12px] py-[10px] rounded-[10px] cursor-pointer border', s.tint, s.line)}
 +        onClick={() => setVisible(true)}
 +        data-testid="pq-signing-row"
 +      >
-+        <div className="flex items-center gap-[8px]">
-+          <span className={clsx('w-[8px] h-[8px] rounded-full flex-shrink-0', LEVEL_STYLE[top.level].dot)} />
++        <div className="flex items-center gap-[10px]">
++          <span className={clsx('w-[30px] h-[30px] rounded-full flex items-center justify-center text-white flex-shrink-0', s.solid)}>
++            <Icon name={iconOf(top)} size={17} />
++          </span>
 +          <div className="flex-1 min-w-0">
-+            <div className="text-[11px] leading-[14px] font-medium text-r-neutral-foot">Quantum readiness · {WHEN_LABEL[top.when]}</div>
-+            <div className={clsx('text-[13px] leading-[17px] text-r-neutral-title1', top.level !== 'info' && 'font-medium')}>
-+              {top.headline}
-+              {alerts.length > 1 ? ` (+${alerts.length - 1})` : ''}
++            <div className="flex items-center gap-[4px] text-[11px] leading-[14px] font-medium text-r-neutral-foot">
++              <Icon name="atom" size={11} />
++              Quantum readiness · {WHEN_LABEL[top.when]}
 +            </div>
++            <div className="text-[13px] leading-[17px] text-r-neutral-title1 font-medium">{top.headline}</div>
 +          </div>
-+          <span className="text-[16px] text-r-neutral-foot">›</span>
++          {alerts.length > 1 && <Counts list={alerts} />}
++          <Icon name="chevron" size={16} className="text-r-neutral-foot" />
 +        </div>
 +      </div>
 +      <PQAlertDrawer visible={visible} onClose={() => setVisible(false)} title="Quantum readiness" report={shown} />
@@ -1692,16 +2010,27 @@ index 0000000..cad62ac
 +  if (!alerts.length) return null;
 +  return (
 +    <div className="mx-[20px] mt-[12px] text-[13px] leading-[17px] text-r-neutral-body" data-testid="pq-delegation-note">
-+      <div className="text-r-neutral-foot text-[12px] mb-[4px]">
++      <div className="text-r-neutral-foot text-[12px] mb-[6px]">
 +        The site asked to delegate this account to {list.map((x) => short(x.address)).join(', ')}.
 +      </div>
-+      {alerts.map((a) => (
-+        <div key={a.id} className="px-[10px] py-[8px] rounded-[6px] mb-[6px] bg-r-neutral-card-2">
-+          <div className="text-[11px] font-medium text-r-neutral-foot">Quantum readiness</div>
-+          <div className="font-medium text-r-neutral-title1">{a.headline}</div>
-+          <div className="text-[12px]">{a.body}</div>
-+        </div>
-+      ))}
++      {alerts.map((a) => {
++        const s = LEVEL_STYLE[a.level];
++        return (
++          <div key={a.id} className={clsx('flex gap-[10px] px-[10px] py-[10px] rounded-[8px] mb-[6px] border-l-[4px] text-left', s.tint, s.edge)}>
++            <span className={clsx('w-[28px] h-[28px] rounded-full flex items-center justify-center text-white flex-shrink-0', s.solid)}>
++              <Icon name={iconOf(a)} size={16} />
++            </span>
++            <div>
++              <div className="flex items-center gap-[4px] text-[11px] font-medium text-r-neutral-foot">
++                <Icon name="atom" size={11} />
++                Quantum readiness
++              </div>
++              <div className="font-medium text-r-neutral-title1">{a.headline}</div>
++              <div className="text-[12px] mt-[2px]">{a.action}</div>
++            </div>
++          </div>
++        );
++      })}
 +    </div>
 +  );
 +};

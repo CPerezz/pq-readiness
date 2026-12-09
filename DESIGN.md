@@ -245,7 +245,8 @@ Rabby is the only candidate where watch-only accounts reach the full signing scr
 runs on real mainnet addresses and nothing can be signed. The change is a separate, non-blocking lane next to
 Rabby's security engine (whose warnings disable Sign): one background service, one UI file, four mount points
 (dashboard strip, transaction row, typed-data row, the EIP-7702 reject screen), each behind its own error boundary,
-on neutral surfaces (only a dot carries the level), with dismissals per account. Accounts: vitalik.eth (EIP-7702 delegation to Ambire's logic; DAI and USDe), a Trust Wallet
+coloured by level in Rabby's palette under the atom mark (cards lead with a picture of the relation, when it matters and
+the action; the words behind "More details"), with dismissals per account. Accounts: vitalik.eth (EIP-7702 delegation to Ambire's logic; DAI and USDe), a Trust Wallet
 delegated account, Orderly's swap signer, the EF DeFi multisig, a fixed-gas wallet, and a throwaway key account
 for the dapp's requests (Tornado Cash deposit, Railgun, a send to the fixed-gas wallet, a 1inch approval, a
 Seaport order, a DAI permit, an EIP-7702 authorization). `demo/README.md` runs it; `demo/tour.mjs` takes every

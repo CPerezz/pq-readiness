@@ -31,7 +31,11 @@ Alerts with a level, time frame or surface the SDK does not know are dropped. Et
 Rules a wallet should keep (they are why the demo looks the way it does):
 
 - A note never blocks a signature and never sits in the security engine's gate; it is a separate line labelled
-  "Quantum readiness", on a neutral surface (a dot carries the level), behind its own error boundary.
+  "Quantum readiness" with its own mark, behind its own error boundary. Colour by level in the wallet's own palette
+  (red, orange, blue), never its "safe" green or its "blocked" colour.
+- Lead with a picture and an action, words on request: the demo's card shows a mark for what the note is about, who
+  is tied to what (you, the contract, the key, the token), when it matters and what to do; the body, the registry's
+  text and the card link sit behind "More details".
 - Signing screens show only `surface: 'signing'` alerts (what the action reaches); the account's own notes live on
   the account view. While EIP-8151 is a draft, nothing that depends on it is above `info` outside the wallet's own
   "turn the key off" flow (where it is at most `warning`); once it is scheduled, `critical` marks what locks or breaks

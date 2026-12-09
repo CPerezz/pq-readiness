@@ -53,6 +53,7 @@ change, against Rabby `0ed467e`:
 | An EIP-7702 authorization to Ambire's logic | a note on Rabby's "not supported" screen: fine as a delegation; the logic takes other keys once the account adds them, so add one before turning the key off |
 | Server stopped | the same notes, from the stored snapshot |
 
-Every note sits on a neutral surface (only its dot carries the level), never touches Sign, and renders nothing if
-it fails. Not built: a setting to turn the notes off, translations, and an approvals-page integration (the SDK
+Every note carries its level's colour (red, orange, blue) and a mark for what it is about, opens to a picture of who
+is tied to what, when it matters and the action (words behind "More details"), never touches Sign, and renders
+nothing if it fails. Not built: a setting to turn the notes off, translations, and an approvals-page integration (the SDK
 accepts `approved` spenders for it).
