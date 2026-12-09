@@ -23,7 +23,7 @@ const ACCOUNTS = [
   ['0xfd1e02b42694e845fbf28741e5ce9881507d9551', 'Fixed-gas wallet', 'fixedgas'],
 ];
 // Buttons of demo/dapp/index.html.
-const REQUESTS = ['oxbow', 'railgun', 'fixedgas', 'approve1inch', 'seaport', 'permit', 'auth7702'];
+const REQUESTS = ['oxbow', 'tornado', 'railgun', 'fixedgas', 'approve1inch', 'seaport', 'permit', 'auth7702'];
 
 const profile = join(tmpdir(), `pqr-tour-${process.pid}`);
 mkdirSync(OUT, { recursive: true });
@@ -130,10 +130,10 @@ try {
   for (const button of REQUESTS) {
     const n = await approval(button);
     await shot(n, `sign-${button}`);
-    if (button === 'oxbow') {
+    if (button === 'tornado') {
       await n.getByTestId('pq-signing-row').click();
       await wait(1200);
-      await shot(n, 'sign-oxbow-drawer');
+      await shot(n, 'sign-tornado-drawer');
     }
   }
   await closeApprovals();

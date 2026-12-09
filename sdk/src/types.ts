@@ -72,6 +72,8 @@ export interface Finding {
   /** The card's logic takes other keys once the account adds them. */
   other_keys?: boolean;
   other_exit?: boolean;
+  /** A finding this repository keeps itself (`curated/`), for a contract the registry does not list. */
+  curated?: boolean;
   as_of?: string;
   depends_on?: string[];
   evidence: { level?: string; reviews: number; by: string[] };

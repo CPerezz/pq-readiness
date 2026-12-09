@@ -16,6 +16,9 @@ pub struct Opts {
     pub links: Option<PathBuf>,
     /// Curated facts about cards the registry has no field for (`facts.tsv`).
     pub facts: Option<PathBuf>,
+    /// Findings this repository keeps itself, for contracts the registry does not list (`curated/findings.sql`: the
+    /// registry's database format, as SQL).
+    pub curated: Option<PathBuf>,
     pub rules: PathBuf,
     pub out: PathBuf,
     /// Accept a registry database built from another branch than `main` (development only).
@@ -197,9 +200,11 @@ struct Raw {
     as_of: String,
 }
 
-fn read_cards(db: &Path) -> Result<Raw, String> {
-    let con = rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| format!("open {}: {e}", db.display()))?;
+fn open(db: &Path) -> Result<rusqlite::Connection, String> {
+    rusqlite::Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| format!("open {}: {e}", db.display()))
+}
+
+fn read_cards(con: &rusqlite::Connection) -> Result<Raw, String> {
     let meta: HashMap<String, String> = {
         let mut st = con.prepare("SELECT key, value FROM meta").map_err(|e| e.to_string())?;
         let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
@@ -264,6 +269,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             key_fixed,
             other_keys: false,
             other_exit: false,
+            curated: false,
             as_of: g(16),
             evidence: Evidence {
                 level: g(17),
@@ -608,13 +614,29 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     let read = |p: &Path| std::fs::read(p).map_err(|e| format!("read {}: {e}", p.display()));
     let rules_bytes = read(&o.rules)?;
     let rules = Rules::from_toml(std::str::from_utf8(&rules_bytes).map_err(|e| e.to_string())?)?;
-    let raw = read_cards(&o.registry_db)?;
+    let mut raw = read_cards(&open(&o.registry_db)?)?;
     if (raw.branch != "main" || raw.repo_url.trim_end_matches(".git") != REGISTRY_REPO) && !o.any_branch {
         return Err(format!("the registry database was built from {} branch {:?}, not {REGISTRY_REPO} main (--any-branch for development)", raw.repo_url, raw.branch));
     }
     let mut inputs = BTreeMap::new();
     inputs.insert("rules_version".to_string(), rules.version.clone());
     inputs.insert("rules_sha256".to_string(), sha256_hex(&rules_bytes));
+    let mut warnings = Vec::new();
+    if let Some(path) = &o.curated {
+        let sql = read(path)?;
+        inputs.insert("curated_sha256".to_string(), sha256_hex(&sql));
+        let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+        let con = rusqlite::Connection::open_in_memory().map_err(|e| at(&e))?;
+        con.execute_batch(std::str::from_utf8(&sql).map_err(|e| at(&e))?).map_err(|e| at(&e))?;
+        for mut c in read_cards(&con).map_err(|e| at(&e))?.cards {
+            if raw.cards.iter().any(|r| r.finding.id == c.finding.id) {
+                warnings.push(format!("{}: the registry lists {} again; its curated copy is unused", path.display(), c.finding.id));
+                continue;
+            }
+            c.finding.curated = true;
+            raw.cards.push(c);
+        }
+    }
     let mut links: Vec<(String, String, Kind, Option<String>, Option<String>)> = Vec::new();
     let mut families: HashMap<String, Vec<String>> = HashMap::new();
     let texts: HashMap<String, String> = raw.cards.iter().map(|c| (c.finding.id.clone(), c.text.clone())).collect();
@@ -640,7 +662,6 @@ pub fn build(o: &Opts) -> Result<Built, String> {
             (c.finding.id.clone(), c.finding)
         })
         .collect();
-    let mut warnings = Vec::new();
     let mut curated: Vec<(String, String, Kind, Option<String>, Option<String>)> = Vec::new();
     if let Some(path) = &o.facts {
         let bytes = read(path)?;

@@ -47,7 +47,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -209,7 +209,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -354,7 +354,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -452,7 +452,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -601,7 +601,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -692,7 +692,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "biz-235f7d42-7702-own-key-only": {
@@ -783,7 +783,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -874,7 +874,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -966,7 +966,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -1057,7 +1057,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "10kworldcup-4c69dbc3-rotate-signer-before-migrating": {
@@ -1146,7 +1146,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers": {
@@ -1236,7 +1236,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1323,7 +1323,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1409,7 +1409,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "proxy-225d3822-safe-owner-ecdsa-keys": {
@@ -1521,7 +1521,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1609,7 +1609,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1701,7 +1701,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1750,6 +1750,185 @@
   },
   {
     "expect": {
+      "alerts": [
+        {
+          "action": "If you deposit, plan to withdraw; do not keep funds here for the long term.",
+          "body": "Its verifier is Tornado Cash's contract at 0xce17...557a, which cannot be replaced. A quantum computer could forge what it checks and take the funds that rely on it. No such computer exists today.",
+          "depends_on": [],
+          "finding": "verifier-ce172ce1-forged-withdraw-proof",
+          "headline": "This contract relies on a verifier a quantum computer could break, with no fix",
+          "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing",
+          "level": "warning",
+          "params": {
+            "Name": "Tornado Cash",
+            "a_role": "a key",
+            "category": "quantum exposure",
+            "contract": "0xce17...557a",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x12d6...b8fc",
+            "name": "Tornado Cash",
+            "note": "verifier",
+            "role": "key"
+          },
+          "relation": {
+            "context": "target",
+            "key": "0x12d66f87a04a9e220743712ce6d9bb1b5616b8fc",
+            "kind": "component",
+            "via": "to"
+          },
+          "rev": "c4b6a879135c",
+          "rule": "target-no-fix-component",
+          "surface": "signing",
+          "template": "target-no-fix-component",
+          "when": "long-term"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "986fddc0dbc61584"
+      },
+      "findings": {
+        "verifier-ce172ce1-forged-withdraw-proof": {
+          "address": "0xce172ce1f20ec0b3728c9965470eaf994a03557a",
+          "as_of": "2026-11-18",
+          "category": "quantum-exposure",
+          "category_name": "Forgeable by a quantum computer",
+          "contract_name": "Verifier",
+          "copies": 1,
+          "curated": true,
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "verifier-ce172ce1-forged-withdraw-proof",
+          "impact": "funds-loss",
+          "pattern": "PQ-7",
+          "pattern_words": "Trusts zero-knowledge proofs whose setup a quantum computer could break, so false proofs would pass.",
+          "project": "Tornado Cash",
+          "severity": "CRITICAL",
+          "status": "confirmed",
+          "team_action": "Warn depositors to withdraw their notes before a quantum computer exists; these pools cannot switch to a new verifier.",
+          "title": "Quantum-forged proofs could empty Tornado Cash pools that use this verifier",
+          "what_happens": "Tornado Cash's 19 classic pools pay whoever presents a proof this verifier accepts; the four ETH pools hold 306,226.2 ETH. Its key is fixed in the code, and no pool can switch verifier. A quantum computer could derive the setup secret from that key and forge proofs that empty the pools."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "deposit into a Tornado Cash pool",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "eoa"
+      },
+      "tx": {
+        "data": "0xb214faa51111111111111111111111111111111111111111111111111111111111111111",
+        "to": "0x12D66f87A04A9E220743712cE6d9bB1B5616B8Fc"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Do not keep funds for the long term in contracts that rely on it.",
+          "body": "Tornado Cash at 0xce17...557a relies on cryptography a quantum computer could break, and nothing can replace it. Funds that rely on it could be taken. No such computer exists today.",
+          "depends_on": [],
+          "finding": "verifier-ce172ce1-forged-withdraw-proof",
+          "headline": "This contract checks proofs a quantum computer could forge, and cannot change",
+          "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing",
+          "level": "warning",
+          "params": {
+            "Name": "Tornado Cash",
+            "a_role": "a key",
+            "category": "quantum exposure",
+            "contract": "0xce17...557a",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0xce17...557a",
+            "name": "Tornado Cash",
+            "note": "dependency",
+            "role": "key"
+          },
+          "relation": {
+            "context": "target",
+            "key": "0xce172ce1f20ec0b3728c9965470eaf994a03557a",
+            "kind": "contract",
+            "via": "to"
+          },
+          "rev": "faac36b4928a",
+          "rule": "target-no-fix",
+          "surface": "signing",
+          "template": "target-no-fix",
+          "when": "long-term"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "986fddc0dbc61584"
+      },
+      "findings": {
+        "verifier-ce172ce1-forged-withdraw-proof": {
+          "address": "0xce172ce1f20ec0b3728c9965470eaf994a03557a",
+          "as_of": "2026-11-18",
+          "category": "quantum-exposure",
+          "category_name": "Forgeable by a quantum computer",
+          "contract_name": "Verifier",
+          "copies": 1,
+          "curated": true,
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "verifier-ce172ce1-forged-withdraw-proof",
+          "impact": "funds-loss",
+          "pattern": "PQ-7",
+          "pattern_words": "Trusts zero-knowledge proofs whose setup a quantum computer could break, so false proofs would pass.",
+          "project": "Tornado Cash",
+          "severity": "CRITICAL",
+          "status": "confirmed",
+          "team_action": "Warn depositors to withdraw their notes before a quantum computer exists; these pools cannot switch to a new verifier.",
+          "title": "Quantum-forged proofs could empty Tornado Cash pools that use this verifier",
+          "what_happens": "Tornado Cash's 19 classic pools pay whoever presents a proof this verifier accepts; the four ETH pools hold 306,226.2 ETH. Its key is fixed in the code, and no pool can switch verifier. A quantum computer could derive the setup secret from that key and forge proofs that empty the pools."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "calling the verifier itself",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "eoa"
+      },
+      "tx": {
+        "to": "0xce172ce1f20ec0b3728c9965470eaf994a03557a"
+      }
+    }
+  },
+  {
+    "expect": {
       "alerts": [],
       "coverage": {
         "as_of": "2026-11-18",
@@ -1759,7 +1938,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -1788,7 +1967,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -1818,7 +1997,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -1885,7 +2064,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2013,7 +2192,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2107,7 +2286,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2200,7 +2379,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2260,7 +2439,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -2289,7 +2468,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -2353,7 +2532,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "dex2-7600977e-entry-by-own-signature-only": {
@@ -2446,7 +2625,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "paymentchannels-affa8300-signature-rechecked": {
@@ -2541,7 +2720,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2668,7 +2847,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -2758,7 +2937,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -2814,7 +2993,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -2840,7 +3019,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -2865,7 +3044,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -2925,7 +3104,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3030,7 +3209,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3062,7 +3241,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3126,7 +3305,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "stakedaavev3-4da27a54-signed-shortcut-lost": {
@@ -3219,7 +3398,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -3273,7 +3452,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3299,7 +3478,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3325,7 +3504,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3390,7 +3569,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3480,7 +3659,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3536,7 +3715,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3562,7 +3741,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3589,7 +3768,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3651,7 +3830,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -3712,7 +3891,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3742,7 +3921,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -3805,7 +3984,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -3925,7 +4104,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "update11g16verifier-dbf505b7-lottery-groth16": {
@@ -4112,7 +4291,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -4218,7 +4397,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4331,7 +4510,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -4426,7 +4605,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "walletsimple-bcdb686c-wallets-fixed-signers": {
@@ -4517,7 +4696,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "walletsimple-bcdb686c-wallets-fixed-signers": {
@@ -4607,7 +4786,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-59708733-owner-keys": {
@@ -4690,7 +4869,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-59708733-owner-keys": {
@@ -4776,7 +4955,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -4865,7 +5044,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -4955,7 +5134,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5044,7 +5223,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "dvn-02041731-rotate-signer-before-migrating": {
@@ -5134,7 +5313,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "bridge-b323692b-rotate-signer-before-migrating": {
@@ -5222,7 +5401,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -5319,7 +5498,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -5413,7 +5592,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {},
       "schema": 1,
@@ -5477,7 +5656,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "uni-1f9840a8-signed-shortcut-lost": {
@@ -5575,7 +5754,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "multisignwallet-a3d5699a-rotate-signer-before-migrating": {
@@ -5665,7 +5844,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "localethereumescrows-867ffb5a-own-signature-only-exit": {
@@ -5759,7 +5938,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "contract-431af7a9-7702-own-key-only": {
@@ -5847,7 +6026,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "3152afcd3ddea118"
+        "version": "986fddc0dbc61584"
       },
       "findings": {
         "qredowalletimplementation-1c6c390a-wallets-fixed-signers": {

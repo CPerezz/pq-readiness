@@ -114,7 +114,8 @@ An alert:
 A finding carries the registry's public fields, among them `title`, `what_happens` and `team_action` (registry text
 written for the contract's team: show it labelled as such, never as your own words), `address`, `project`, `as_of`,
 `evidence`, and `severity`, which rates the contract for its team. Do not show `severity` as the user's level.
-`src/types.ts` has them all.
+`curated: true` marks a finding this repository keeps itself because the registry does not list it
+([curated/](../curated/README.md)). `src/types.ts` has them all.
 
 ## Showing an alert
 
@@ -122,7 +123,7 @@ written for the contract's team: show it labelled as such, never as your own wor
 |---|---|
 | `whyText(alert, findings, labels?)` | "This account holds DAI (0x6b17...1d0f)." `labels` maps addresses to your own token symbols |
 | `provenance(alert, findings)` | "State of 2026-11-18, written with AI assistance, 9 of 14 not independently reviewed." |
-| `learnMoreUrl(finding)` | The finding's page on the registry's site. Never open a URL that arrived in data |
+| `learnMoreUrl(finding)` | The finding's page on the registry's site, or on [curated/README.md](../curated/README.md) for a curated one. Never open a URL that arrived in data |
 | `FOOTER` | The fixed line under every list of alerts: nobody will ask for keys, signatures, approvals or transactions |
 | `REPORT_URL` | Where a user reports a note that looks wrong |
 
@@ -133,7 +134,7 @@ Keep the five rules of [INTEGRATION.md](../INTEGRATION.md#hook-it-into-a-wallet)
 
 ## Testing your UI
 
-- `../spec/vectors.json` holds 77 requests, each with the whole report it gets on the sample data: feed the reports
+- `../spec/vectors.json` holds 79 requests, each with the whole report it gets on the sample data: feed the reports
   to your renderer.
 - They carry `info` and `warning` only. No request gives `critical` while EIP-8151 is a draft. To see what a
   scheduled EIP-8151 looks like, build the sample data with the status changed, from the repository root:

@@ -21,11 +21,16 @@ export { addressArgs, decide, type Snapshot } from './lookup.js';
 export const FOOTER =
   'This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
 
-/** The registry's public site. A wallet links findings from here only, never from a URL that arrived in data. */
+/** The registry's public site. A wallet links findings from here (or, for a curated one, from `CURATED_PAGE`) only,
+ * never from a URL that arrived in data. */
 export const REGISTRY_ORIGIN = 'https://ethereum.github.io/pq-chain-analysis/';
 
-export function learnMoreUrl(f: Pick<Finding, 'address'>, origin: string = REGISTRY_ORIGIN): string {
-  return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
+/** The page of the findings this repository keeps itself, for contracts the registry does not list. */
+export const CURATED_PAGE = 'https://github.com/CPerezz/pq-readiness/blob/main/curated/README.md';
+
+export function learnMoreUrl(f: Pick<Finding, 'address' | 'curated'>, origin: string = REGISTRY_ORIGIN): string {
+  const page = f.curated ? CURATED_PAGE : origin;
+  return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${page}#${f.address.toLowerCase()}` : page;
 }
 
 const shortAddress = (a: string) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);

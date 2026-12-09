@@ -45,10 +45,11 @@ needs no network to decide.
 | `sdk/src/lookup.ts` | The decision (TypeScript). Must stay equal to `compose.rs` |
 | `sdk/src/index.ts` | The client: fetch, verify, store, refresh; `resolve`; helpers for showing an alert |
 | `sdk/src/types.ts` | Request and report types. Must stay equal to `model.rs` |
-| `spec/vectors.json` | 77 requests with the reports both implementations must give |
+| `spec/vectors.json` | 79 requests with the reports both implementations must give |
 | `spec/fixture/` | The sample release the vectors are decided on, frozen at 2026-12-09 |
 | `demo/` | Rabby patch (vendors `sdk/dist`), demo dapp, the tour that takes the screenshots |
 | `.github/workflows/feed.yml` | The hosted feed: every 15 minutes, build from the registry's `main`, publish with the feed key, deploy to GitHub Pages |
+| `curated/` | Findings this repository keeps itself, for contracts the registry does not list (`findings.sql`, in the registry's database format), and their page (`README.md`) |
 
 ## Query it yourself
 
@@ -93,6 +94,8 @@ snapshot posts the same request to `/v1/check`.
 - The server logs no address.
 - A fault that someone could use today, as opposed to one that needs a quantum computer or a protocol change, never
   goes into this repository: report it privately to the registry.
+- Tornado Cash's verifier and its 19 pools always get their cryptography alert, from the curated finding, and no
+  text a wallet shows speaks of sanctions: an alert's reason is the cryptography or a protocol change.
 
 ## Changing things
 
@@ -102,6 +105,7 @@ snapshot posts the same request to `/v1/check`.
 | The decision | `src/compose.rs`, `sdk/src/lookup.ts` and the steps in `spec/README.md`, together |
 | A request or report field | `src/model.rs`, `sdk/src/types.ts`, `spec/README.md` |
 | What links a key to a finding | `card_links` and `party_role` in `src/build.rs`; a curated row in `links.tsv` or `facts.tsv` when the finding does not carry it |
+| A finding the registry does not list | Its rows in `curated/findings.sql` (the registry's database format, as `sqlite3 <db> .dump` writes it), a section in `curated/README.md` headed by its address, then `sh spec/make-fixture.sh` |
 | The SDK | Relative imports end in `.js`. After a change, rebuild `dist/` and vendor it into the Rabby patch again (`demo/README.md`, "Changing the patch") |
 
 ```sh

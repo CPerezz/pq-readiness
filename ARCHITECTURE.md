@@ -26,7 +26,7 @@ How pq-readiness turns registry findings into the alerts a wallet shows. To hook
 flowchart LR
   R["registry main<br>findings/, studies/"] -- "tools/ingest.py" --> DB["registry.db"]
   DB --> B["pqready build"]
-  IN["rules.toml, links.tsv, facts.tsv<br>code_family.csv.gz"] --> B
+  IN["rules.toml, links.tsv, facts.tsv<br>curated/, code_family.csv.gz"] --> B
   B --> REL["data/&lt;serial&gt;-&lt;version&gt;/<br>manifest.json, snapshot, diff"]
   REL -- "pqready publish<br>(checks the diff, signs)" --> CUR["data/current<br>+ manifest.signed.json"]
   REL -. "pqready reissue" .-> REL
@@ -53,16 +53,19 @@ A finding is about one contract. A user is tied to it through a link from a key 
 | `contract` | address | The finding's own contract |
 | `runs` | address or code hash | Code that contract runs: its EIP-7702 delegate, its proxy implementation, the code hashes of its family (`code_family.csv.gz`) |
 | `party` | address | An account the finding's own checks name as having no code. Its role comes from the check's wording: `signer`, `owner` or `member` for a key the contract trusts, `recent` for the signer of the latest signature on record (a past transaction, not contract state). `fixer` is the finding's `admin`, so an admin hears that it can change the contract: the registry's site does not display that field, but the address is public on chain and in the registry's files |
-| `component` | address | A contract that relies on the finding's contract: another contract returns the finding's address from `verifier()`, `oracle()`, `lightClient()` and the like |
+| `component` | address | A contract that relies on the finding's contract: another contract returns the finding's address from `verifier()`, `oracle()`, `lightClient()` and the like (the 19 Tornado Cash pools rely on one verifier) |
 
 Zero, burn and precompile addresses are never parties, and neither are senders, relayers or sample holders of
-replayed transactions. Two curated files add what the findings do not carry, each row with evidence:
+replayed transactions. Three curated inputs add what the registry's findings do not carry:
 
 - `links.tsv`: `component` links, each with evidence anyone can check again (an `eth_call` for 0xbow's pools, an
   immutable in the runtime code for the FOOM lottery).
 - `facts.tsv`: facts about a finding quoted from its own text (its logic accepts other keys once the account adds
   them; it names another way out than the account's signature; a key it says the contract trusts). `build` refuses a
   row whose words are no longer in the finding.
+- `curated/findings.sql`: findings this repository keeps itself, for contracts the registry does not list but whose
+  users still need the warning (Tornado Cash's verifier). They use the registry's database format, reach a release
+  marked `curated`, and a wallet links them to `curated/README.md` instead of the registry's site.
 
 ## Rules, variants and caps
 
@@ -174,13 +177,13 @@ wallets (`publicKeys: [old, new]`), then drop the old one.
 `POST /v1/check` and `GET /v1/health` (which reports `days_to_expiry`). It is stateless and logs no address.
 
 **The hosted feed.** `.github/workflows/feed.yml` does this on GitHub Pages, at
-`https://cperezz.github.io/pq-readiness`. Every 15 minutes a small job compares the live manifest's `registry_commit`,
-input hashes and expiry with the registry's `main` and this repository's files. On a change, or with less than a week
-of life left, the second job ingests the registry and builds a probe release to learn the snapshot's hash. When the
-hash differs, or the release needs renewing, it restores the live release from the site, builds against it (so the
-run summary carries the diff), publishes with `--ack` and the key in the `PQREADY_FEED_KEY` secret, and deploys the
-manifest, the new snapshot and the previous one, which clients holding the previous manifest still fetch. A push that
-changes the rules, the curated files or the code runs it at once.
+`https://cperezz.github.io/pq-readiness`. Every 15 minutes a small job compares the live manifest's
+`registry_commit`, input hashes and expiry with the registry's `main` and this repository's files. On a change, or
+with less than a week of life left, the second job ingests the registry and builds a probe release to learn the
+snapshot's hash. When the hash differs, or the release needs renewing, it restores the live release from the site,
+builds against it (so the run summary carries the diff), publishes with `--ack` and the key in the
+`PQREADY_FEED_KEY` secret, and deploys the manifest, the new snapshot and the previous one, which clients holding
+the previous manifest still fetch. A push that changes the rules, the curated files or the code runs it at once.
 
 ## The SDK
 

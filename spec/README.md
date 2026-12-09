@@ -32,7 +32,7 @@ The snapshot is one JSON object:
 | `schema`, `chain_id`, `as_of` | `1`, `1`, and the date of the chain state behind the findings |
 | `registry_commit`, `changes` | The registry commit the findings come from, and the status of each protocol change: `{ "eip-8151": { "status": "draft" } }` |
 | `indicators` | `[{ prefix, len, state, delegate }]`: short code that tells an account's state |
-| `findings` | The findings, sorted by id. Links point at them by index |
+| `findings` | The findings, sorted by id. Links point at them by index. `curated: true` marks one this repository keeps itself (`curated/findings.sql`) because the registry does not list it; its page is `curated/README.md` |
 | `relations` | `{ "<address or code hash>": [{ f, k, r, n, v }] }`: the links of a key. `f` indexes `findings`, `k` is the kind (`contract`, `runs`, `party`, `component`), `r` the role, `n` a note, `v` indexes `variants` |
 | `variants` | `[[{ contexts, states, intents, level, when, template, rule }]]`: for one link, where it becomes an alert. The variants of one set never overlap |
 | `templates` | `{ "<id>": { headline, body, action, headline_many, body_many, action_many, fold } }` |
@@ -130,11 +130,12 @@ Drop any alert whose level, time frame or surface you do not know. `chain_id` ot
 
 ## Vectors and sample data
 
-- `vectors.json`: 77 cases, each `{ name, request, expect }`, where `expect` is the whole report or `{ "error": … }`
+- `vectors.json`: 79 cases, each `{ name, request, expect }`, where `expect` is the whole report or `{ "error": … }`
   for a request that must be rejected.
 - `fixture/data/current/`: the release the cases are decided on (`manifest.json`, `manifest.signed.json`, the
-  snapshot), built from `fixture/registry.db`, a cut of the registry with the 45 findings of `fixture-ids.txt`. 44
-  of them reach the snapshot; one has no link that a rule keeps.
+  snapshot), built from `fixture/registry.db` (a cut of the registry with the 45 findings of `fixture-ids.txt`) and
+  `../curated/findings.sql`. 45 reach the snapshot: 44 of the registry's (one has no link that a rule keeps) and the
+  curated one.
 - `test-signing.key`, `test-signing.pub`: the key that signs the sample release. It is public: never pin it in
   anything real.
 

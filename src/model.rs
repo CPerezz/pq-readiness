@@ -54,6 +54,10 @@ pub struct Finding {
     /// The card names another way out than the account's own signature (curated in `facts.tsv`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub other_exit: bool,
+    /// A finding this repository keeps itself (`curated/`), for a contract the registry does not list. A wallet links
+    /// it to `curated/README.md`, not to the registry's site.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curated: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub as_of: Option<String>,
     /// Protocol changes the card's effect needs (`eip-8151` for every category but quantum exposure).

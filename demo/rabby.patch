@@ -303,18 +303,21 @@ index 0000000..86aba58
 +export default new PQReadinessService();
 diff --git a/src/background/service/pqReadiness/sdk/index.d.ts b/src/background/service/pqReadiness/sdk/index.d.ts
 new file mode 100644
-index 0000000..ea781d8
+index 0000000..8a47790
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/index.d.ts
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,122 @@
 +import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable } from './types.js';
 +export * from './types.js';
 +export { addressArgs, decide, type Snapshot } from './lookup.js';
 +/** Shown under every list of alerts. Fixed here, not in data. */
 +export declare const FOOTER = "This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.";
-+/** The registry's public site. A wallet links findings from here only, never from a URL that arrived in data. */
++/** The registry's public site. A wallet links findings from here (or, for a curated one, from `CURATED_PAGE`) only,
++ * never from a URL that arrived in data. */
 +export declare const REGISTRY_ORIGIN = "https://ethereum.github.io/pq-chain-analysis/";
-+export declare function learnMoreUrl(f: Pick<Finding, 'address'>, origin?: string): string;
++/** The page of the findings this repository keeps itself, for contracts the registry does not list. */
++export declare const CURATED_PAGE = "https://github.com/CPerezz/pq-readiness/blob/main/curated/README.md";
++export declare function learnMoreUrl(f: Pick<Finding, 'address' | 'curated'>, origin?: string): string;
 +/**
 + * Why this user sees the alert, from its relation, in one sentence a wallet can show under it. `labels` maps
 + * addresses to the wallet's own names (token symbols).
@@ -428,10 +431,10 @@ index 0000000..ea781d8
 +export declare function createClient(o: ClientOptions): Client;
 diff --git a/src/background/service/pqReadiness/sdk/index.js b/src/background/service/pqReadiness/sdk/index.js
 new file mode 100644
-index 0000000..b8cd213
+index 0000000..f390bb6
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/index.js
-@@ -0,0 +1,487 @@
+@@ -0,0 +1,491 @@
 +/**
 + * PQ readiness for wallets: what the post-quantum findings registry says about an account, a transaction, a
 + * signature request, or an account about to turn its ECDSA key off.
@@ -450,10 +453,14 @@ index 0000000..b8cd213
 +export { addressArgs, decide } from './lookup.js';
 +/** Shown under every list of alerts. Fixed here, not in data. */
 +export const FOOTER = 'This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
-+/** The registry's public site. A wallet links findings from here only, never from a URL that arrived in data. */
++/** The registry's public site. A wallet links findings from here (or, for a curated one, from `CURATED_PAGE`) only,
++ * never from a URL that arrived in data. */
 +export const REGISTRY_ORIGIN = 'https://ethereum.github.io/pq-chain-analysis/';
++/** The page of the findings this repository keeps itself, for contracts the registry does not list. */
++export const CURATED_PAGE = 'https://github.com/CPerezz/pq-readiness/blob/main/curated/README.md';
 +export function learnMoreUrl(f, origin = REGISTRY_ORIGIN) {
-+    return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
++    const page = f.curated ? CURATED_PAGE : origin;
++    return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${page}#${f.address.toLowerCase()}` : page;
 +}
 +const shortAddress = (a) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 +/**
@@ -1256,10 +1263,10 @@ index 0000000..c3baecd
 +}
 diff --git a/src/background/service/pqReadiness/sdk/types.d.ts b/src/background/service/pqReadiness/sdk/types.d.ts
 new file mode 100644
-index 0000000..246d2e6
+index 0000000..f818f4f
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/types.d.ts
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,136 @@
 +/** The request and report of `spec/` (and of `src/model.rs`). */
 +export type Level = 'critical' | 'warning' | 'info';
 +export type When = 'now' | 'before-key-off' | 'before-fork' | 'long-term';
@@ -1334,6 +1341,8 @@ index 0000000..246d2e6
 +    /** The card's logic takes other keys once the account adds them. */
 +    other_keys?: boolean;
 +    other_exit?: boolean;
++    /** A finding this repository keeps itself (`curated/`), for a contract the registry does not list. */
++    curated?: boolean;
 +    as_of?: string;
 +    depends_on?: string[];
 +    evidence: {

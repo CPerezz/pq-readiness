@@ -105,40 +105,38 @@ Ask your own server ([Run it yourself](#run-it-yourself)) in one request. On the
 ```sh
 curl -s http://127.0.0.1:8080/v1/check -H 'content-type: application/json' -d '{
   "account": { "address": "0x1111111111111111111111111111111111111111", "state": "eoa" },
-  "tx": { "to": "0xf241d57c6debae225c0f2e6ea1529373c9a9c9fb" } }'
+  "tx": { "to": "0x12d66f87a04a9e220743712ce6d9bb1b5616b8fc" } }'
 ```
 
 ```json
 { "schema": 1, "status": "ok", "verdict": "warning",
   "alerts": [{
     "level": "warning", "when": "long-term", "surface": "signing",
-    "headline": "This contract relies on verifiers a quantum computer could break, with no fix",
-    "body": "It relies on 2 contracts that check proofs and cannot be replaced. ...",
+    "headline": "This contract relies on a verifier a quantum computer could break, with no fix",
+    "body": "Its verifier is Tornado Cash's contract at 0xce17...557a, which cannot be ...",
     "action": "If you deposit, plan to withdraw; do not keep funds here for the long term.",
-    "id": "commitmentverifier-a45aca86-privacy-pool-groth16:target:signing",
-    "rev": "0d9ab7a5f801",
-    "finding": "commitmentverifier-a45aca86-privacy-pool-groth16",
-    "also": ["withdrawalverifier-022891f9-privacy-pool-groth16"] }],
-  "findings": { "commitmentverifier-a45aca86-privacy-pool-groth16": {
-    "title": "0xbow ragequit verifier accepts proofs a quantum attacker could forge",
-    "severity": "CRITICAL", "...": "..." }, "...": "..." },
+    "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing", "rev": "c4b6a879135c",
+    "finding": "verifier-ce172ce1-forged-withdraw-proof" }],
+  "findings": { "verifier-ce172ce1-forged-withdraw-proof": {
+    "title": "Quantum-forged proofs could empty Tornado Cash pools that use this verifier",
+    "severity": "CRITICAL", "curated": true, "...": "..." } },
   "coverage": { "state": "eoa", "state_unknown": false, "as_of": "2026-11-18" } }
 ```
 
 (Shortened where `...` stands; [spec/README.md](spec/README.md) has every field.) The server sees the address and
 nothing in its answer is signed. To keep what the SDK gives, fetch the hosted feed's two files and decide on the
-device: that is one page to implement, [spec/README.md](spec/README.md), with 77 cases to pass in
+device: that is one page to implement, [spec/README.md](spec/README.md), with 79 cases to pass in
 `spec/vectors.json`.
 
 ## Run it yourself
 
-The repository carries sample data (44 findings) and a test key that anyone can sign with:
+The repository carries sample data (45 findings) and a test key that anyone can sign with:
 
 ```sh
 cargo build --release && alias pqready=./target/release/pqready
 
 pqready build --registry-db spec/fixture/registry.db --families spec/fixture/code_family.csv.gz \
-  --rules rules.toml --links links.tsv --facts facts.tsv --out data
+  --curated curated/findings.sql --rules rules.toml --links links.tsv --facts facts.tsv --out data
 PUB=$(cat spec/test-signing.pub)
 pqready publish --data data --ack --sign-key spec/test-signing.key --pubkey $PUB
 pqready serve --data data --pubkey $PUB       # http://127.0.0.1:8080
@@ -157,7 +155,7 @@ For every finding, build from the registry and sign with your own key:
 git clone https://github.com/ethereum/pq-chain-analysis registry
 uv run --with pyyaml python registry/tools/ingest.py registry registry.db
 pqready keygen --out signing.key              # once; prints the public key wallets pin
-pqready build --registry-db registry.db \
+pqready build --registry-db registry.db --curated curated/findings.sql \
   --families registry/studies/eip-8151-impact/results/code_family.csv.gz \
   --rules rules.toml --links links.tsv --facts facts.tsv --out data
 pqready publish --data data --sign-key signing.key --pubkey <public key>

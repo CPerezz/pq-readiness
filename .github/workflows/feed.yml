@@ -7,10 +7,11 @@ name: feed
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # every 15 minutes, off the hour and its quarters, which GitHub's scheduler delays or drops under load
+    - cron: "7,22,37,52 * * * *"
   push:
     branches: [main]
-    paths: [rules.toml, links.tsv, facts.tsv, "src/**", Cargo.lock, .github/workflows/feed.yml]
+    paths: [rules.toml, links.tsv, facts.tsv, "curated/**", "src/**", Cargo.lock, .github/workflows/feed.yml]
   workflow_dispatch:
 
 permissions:
@@ -39,8 +40,8 @@ jobs:
              && m=$(curl -fsS "$BASE/v1/manifest.signed.json?t=$(date +%s)" | jq -er .manifest); then
             left=$(( $(date -d "$(jq -r .expires_at <<<"$m")" +%s) - $(date +%s) ))
             head=$(git ls-remote "$REGISTRY" refs/heads/main | cut -f1)
-            ours=$(sha256sum rules.toml links.tsv facts.tsv | cut -d' ' -f1 | paste -sd' ')
-            theirs=$(jq -r '.inputs | "\(.rules_sha256) \(.links_sha256) \(.facts_sha256)"' <<<"$m")
+            ours=$(sha256sum rules.toml links.tsv facts.tsv curated/findings.sql | cut -d' ' -f1 | paste -sd' ')
+            theirs=$(jq -r '.inputs | "\(.rules_sha256) \(.links_sha256) \(.facts_sha256) \(.curated_sha256)"' <<<"$m")
             if [ "$left" -gt 604800 ] && [ "$head" = "$(jq -r .registry_commit <<<"$m")" ] && [ "$ours" = "$theirs" ]; then
               build=false
             fi
@@ -84,7 +85,7 @@ jobs:
           build() {
             ./target/release/pqready build --registry-db "$RUNNER_TEMP/registry.db" --rules rules.toml \
               --families registry/studies/eip-8151-impact/results/code_family.csv.gz \
-              --links links.tsv --facts facts.tsv --out "$1"
+              --links links.tsv --facts facts.tsv --curated curated/findings.sql --out "$1"
           }
           build "$RUNNER_TEMP/probe" > /dev/null
           version=$(basename "$RUNNER_TEMP"/probe/*-* | sed 's/^[0-9]*-//')
