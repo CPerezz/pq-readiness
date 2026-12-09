@@ -134,25 +134,35 @@ pub fn party_role(says: &str, func: &str, pattern: &str) -> Option<&'static str>
     let s = says.to_ascii_lowercase();
     let f = func.split('(').next().unwrap_or("").to_ascii_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| word(&s, w));
+    let trust = [
+        "signer", "signing", "signature key", "validator", "guardian", "attester", "attestor", "oracle", "member", "committee", "kms", "verifier", "secret",
+        "cosigner", "notary", "the key", "key 0x", "peer", "peers", "mpc key", "stored key", "server key",
+    ];
     let excluded = ["sender", "relayer", "gas limit", "holder", "bundler", "tight", "caller", "recipient", "payee", "depositor", "user "];
-    if pattern == "PQ-18" || has(&excluded) || excluded.iter().any(|w| f.contains(w.trim())) {
+    // The check's own words outrank the name of the function that returned the address.
+    if pattern == "PQ-18" || has(&excluded) || (!has(&trust) && excluded.iter().any(|w| f.contains(w.trim()))) {
         return None;
     }
     // A key read from a past transaction, not from the contract's state: said as such.
     if s.contains("recovered in the latest signature check") {
         return Some("recent");
     }
-    let owners = ["owner 0x", "owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owners", "first owner", "second owner", "third owner", "of the owner safe", "this owner"];
+    // An owner of another contract (a Safe's owner Safe, a manager) is not a key this contract trusts. The only
+    // qualifiers the registry puts before an owner's number are these and ordinals (2026-12-09).
+    if s.contains("owner safe") || s.contains("manager owner") {
+        return None;
+    }
+    let owners = ["owner 0x", "owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owners", "first owner", "second owner", "third owner", "this owner"];
     // A function that lists owners names a wallet's owners on a wallet card only (a module's getOwners can return
     // its one recovery key).
     if owners.iter().any(|w| word(&s, w)) || (pattern == "PQ-12" && ["getowners", "owners", "ownersarr", "ownerat", "owneratindex"].contains(&f.as_str())) {
         return Some("owner");
     }
-    if has(&["signer", "signing", "signature key", "validator", "guardian", "attester", "oracle", "member", "committee", "kms", "verifier", "secret", "cosigner", "notary", "the key", "key 0x"]) {
-        return Some(if has(&["validator", "guardian", "member", "committee", "attester", "oracle"]) { "member" } else { "signer" });
+    if has(&trust) {
+        return Some(if has(&["member", "committee", "peers"]) { "member" } else { "signer" });
     }
     // A check's "owner" or "admin" is a wallet owner on a wallet card; elsewhere it names someone the card does not
-    // say the contract trusts (an admin comes from the card's own `admin` field only).
+    // say the contract trusts (an admin comes from the card's own `admin` field; trusted owners are in facts.tsv).
     if pattern == "PQ-12" && has(&["owner"]) {
         return Some("owner");
     }
@@ -173,6 +183,8 @@ struct Card {
     header: Value,
     proxy_of: Option<String>,
     admin: Option<String>,
+    /// Everything the card says (sections, action, Reviewer notes, header): where a curated fact's words must be.
+    text: String,
 }
 
 struct Raw {
@@ -195,7 +207,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
         .prepare(
             "SELECT f.id, f.title, f.level, f.severity, f.category, f.category_name, f.pattern, f.pattern_words,
                     f.what_happens, f.action, f.impact, f.address, f.project, f.name, f.family, f.copies, f.as_of,
-                    f.evidence_level, f.admin, f.proxy_of, t.header, f.upgradeable
+                    f.evidence_level, f.admin, f.proxy_of, t.header, f.upgradeable, t.notes
              FROM finding f JOIN finding_text t ON t.finding_id = f.id
              WHERE f.level IN ('confirmed', 'reproduced') ORDER BY f.id",
         )
@@ -249,14 +261,18 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             permit,
             key_fixed,
             other_keys: false,
+            other_exit: false,
             as_of: g(16),
             evidence: Evidence {
                 level: g(17),
-                reviews: header.get("reviews").and_then(Value::as_array).map_or(0, |a| a.len() as u32),
+                // A review that accepted the card; one that refuted an earlier version is no review of this one.
+                reviews: header.get("reviews").and_then(Value::as_array).map_or(0, |a| a.iter().filter(|r| r.get("verdict").and_then(Value::as_str) == Some("confirmed")).count() as u32),
                 by: by.into_iter().collect(),
             },
         };
+        let text = [g(8), g(9), g(22), g(20)].into_iter().flatten().collect::<Vec<_>>().join("\n");
         cards.push(Card {
+            text,
             finding,
             header,
             proxy_of: g(19).map(|s| s.to_ascii_lowercase()).filter(|s| is_address(s)),
@@ -383,6 +399,14 @@ fn card_links(card: &Card) -> Vec<(String, Kind, Option<String>, Option<String>)
     out.sort_by(|a, b| (&a.0, a.1, order(&a.2)).cmp(&(&b.0, b.1, order(&b.2))));
     out.dedup_by(|b, a| a.0 == b.0 && a.1 == b.1);
     out
+}
+
+/// The card names an account with no code other than its own contract (a check of kind `code`).
+fn names_plain_key(c: &Card) -> bool {
+    c.header.get("checks").and_then(Value::as_array).into_iter().flatten().any(|k| {
+        k.get("code").and_then(Value::as_str).map(str::to_ascii_lowercase).is_some_and(|a| a != c.finding.address && is_address(&a) && !is_special(&a))
+            && matches!(k.get("is").and_then(Value::as_str), Some("empty" | "delegation"))
+    })
 }
 
 pub struct Built {
@@ -580,8 +604,15 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     inputs.insert("rules_sha256".to_string(), sha256_hex(&rules_bytes));
     let mut links: Vec<(String, String, Kind, Option<String>, Option<String>)> = Vec::new();
     let mut families: HashMap<String, Vec<String>> = HashMap::new();
+    let texts: HashMap<String, String> = raw.cards.iter().map(|c| (c.finding.id.clone(), c.text.clone())).collect();
+    // PQ-17 cards that name a key with no code and link no key they trust: those keys hear nothing.
+    let mut unplaced: BTreeSet<String> = BTreeSet::new();
     for c in &raw.cards {
-        for (k, kind, role, note) in card_links(c) {
+        let cl = card_links(c);
+        if c.finding.pattern == "PQ-17" && !cl.iter().any(|l| l.1 == Kind::Party && l.2.as_deref() != Some("fixer")) && names_plain_key(c) {
+            unplaced.insert(c.finding.id.clone());
+        }
+        for (k, kind, role, note) in cl {
             links.push((k, c.finding.id.clone(), kind, role, note));
         }
         if let Some(fam) = c.finding.family.clone().filter(|_| c.finding.copies > 1) {
@@ -597,6 +628,7 @@ pub fn build(o: &Opts) -> Result<Built, String> {
         })
         .collect();
     let mut warnings = Vec::new();
+    let mut curated: Vec<(String, String, Kind, Option<String>, Option<String>)> = Vec::new();
     if let Some(path) = &o.facts {
         let bytes = read(path)?;
         inputs.insert("facts_sha256".to_string(), sha256_hex(&bytes));
@@ -605,18 +637,38 @@ pub fn build(o: &Opts) -> Result<Built, String> {
             if line.trim().is_empty() || line.starts_with('#') {
                 continue;
             }
+            let at = format!("{}:{}", path.display(), i + 1);
             let cols: Vec<&str> = line.split('\t').collect();
-            let [fid, "other_keys", evidence] = cols[..] else {
-                return Err(format!("{}:{}: want a finding id, the fact other_keys and the card's words (tab-separated)", path.display(), i + 1));
+            let [fid, fact, evidence] = cols[..] else {
+                return Err(format!("{at}: want a finding id, a fact and the card's words (tab-separated)"));
             };
-            if evidence.trim().is_empty() {
-                return Err(format!("{}:{}: a fact needs the card's words as evidence", path.display(), i + 1));
+            let Some(f) = findings.get_mut(fid) else {
+                warnings.push(format!("{at}: {fid} is not a published card; the fact is unused"));
+                continue;
+            };
+            // The card's own words, verbatim: a fact whose words leave the card stops the build.
+            if evidence.trim().len() < 20 || !texts.get(fid).is_some_and(|t| t.contains(evidence)) {
+                return Err(format!("{at}: the card {fid} does not say {evidence:?}"));
             }
-            match findings.get_mut(fid) {
-                Some(f) => f.other_keys = true,
-                None => warnings.push(format!("{}:{}: {fid} is not a published card; the fact is unused", path.display(), i + 1)),
+            match fact.split(':').collect::<Vec<_>>()[..] {
+                ["other_keys"] => f.other_keys = true,
+                ["other_exit"] => f.other_exit = true,
+                ["party", role @ ("signer" | "owner" | "member"), addr] if is_address(addr) && addr == addr.to_ascii_lowercase() => {
+                    curated.push((addr.to_string(), fid.to_string(), Kind::Party, Some(role.to_string()), None));
+                    unplaced.remove(fid);
+                }
+                _ => return Err(format!("{at}: unknown fact {fact:?} (other_keys, other_exit, party:<signer|owner|member>:<address>)")),
             }
         }
+    }
+    // A curated party outranks what the classifier read (an admin's `fixer` link on the same card, say).
+    links.splice(0..0, curated);
+    if !unplaced.is_empty() {
+        warnings.push(format!(
+            "{} PQ-17 cards name an account with no code and link no key they trust, so no key hears about them (facts.tsv party rows): {}",
+            unplaced.len(),
+            unplaced.iter().cloned().collect::<Vec<_>>().join(", ")
+        ));
     }
     if let Some(path) = &o.families {
         inputs.insert("families_sha256".to_string(), sha256_hex(&read(path)?));
@@ -870,10 +922,18 @@ mod tests {
             ("the signer key is a plain account today", role, "PQ-17", Some("signer")),
             ("the platform signer's account has no code at the block", role, "PQ-17", Some("signer")),
             ("the claim signer is an account without code", "claimSigner()(address)", "PQ-17", Some("signer")),
-            ("validator 0x666ee8bd69bc7f09f1f596b257407704d38ffe37 is an account without code", "", "PQ-17", Some("member")),
+            ("validator 0x666ee8bd69bc7f09f1f596b257407704d38ffe37 is an account without code", "", "PQ-17", Some("signer")),
+            ("committee member 3 has no code", "", "PQ-17", Some("member")),
+            ("the guardian key's account has no code", "", "PQ-17", Some("signer")),
+            // The check's words outrank the getter's name.
+            ("the signer it keeps in storage is a plain account", "relayer()(address)", "PQ-17", Some("signer")),
             ("all three signers are plain accounts", "", "PQ-17", Some("signer")),
             ("owner 0x24bbc568 has no code", "getOwners()(address[])", "PQ-12", Some("owner")),
+            // An owner by number is the contract's own; the owners of a manager or of an owner Safe are not keys this
+            // contract trusts.
             ("owner 0x26a688a1d9c0a8b4f0d5c9b9b6a6a1c6b5a42894 has no code at the block", "", "PQ-17", Some("owner")),
+            ("manager owner 1 has no code", "", "PQ-17", None),
+            ("an owner of the owner Safe has no code", "getOwners()(address[])", "PQ-12", None),
             ("the address recovered in the latest signature check on record has no code", "", "PQ-17", Some("recent")),
             ("the relayer has no code", "", "PQ-17", None),
             ("a sample holder has no code", "", "PQ-19", None),

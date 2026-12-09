@@ -18,8 +18,8 @@ changed and why.
   running the same code (an EIP-7702 delegate, a proxy's implementation, a family's code hash); being a key the
   contract trusts (a signer, a wallet owner, a committee member); being able to fix it (`admin`, an owner that can
   replace the signer); calling it, approving it or holding it.
-- All of a wallet's needs fit in about 1.3 MB gzipped (at `main` `d02272d`: 9,341 cards that some rule can speak
-  for, 15,953 keys).
+- All of a wallet's needs fit in about 1.3 MB gzipped (at `main` `d02272d`: 9,340 cards that some rule can speak
+  for, about 15,900 keys).
 - Every source and review entry is `by: ai-assisted`; 8,250 confirmed notices have no review entry.
 
 ## 2. Principles
@@ -134,16 +134,16 @@ The table's intent, with the caps lifted:
 | self is a `signer`/`owner`/`member` of a PQ-17 card | turning its key off | critical if funds-locked or funds-loss, else warning: "have this key replaced first; the card says who can" (never "the admin": many sets replace their own members); when nothing can replace the key (a fixed-signer card): critical "act there first" for funds, warning "signing there stops for good" for liveness |
 | same | key already off | warning, now: "the contract no longer accepts this key until it is replaced" (or: nobody can replace it) |
 | self is the signer of the latest signature check on record (a past transaction, not state) | any | the same levels, worded "signed for {name} in its latest recorded check; check whether it still uses this key" |
-| self signed for a PQ-15 card (signatures re-checked later) | turning its key off | warning: "settle what others hold signed by this key first" |
 | self on a PQ-19 card (signed shortcut) | any | none: the key still acts by its own call |
 | self is a `fixer` | any | info: "as its admin, read the card" |
-| delegate runs own-key-only logic (PQ-20) | turning the key off with it | critical; otherwise info "keep the delegation as it is". Never through the card's sample account itself. Logic that takes other keys once the account adds them (curated in `facts.tsv` with the card's words: Ambire, Calibur, Nexus, Kernel, ...): "make sure another key is set first", warning at most |
+| self is the contract of a PQ-17 card whose signers cannot be replaced | any | info (warning if funds lock): "before one of its signers turns its key off, move what depends on them" |
+| delegate runs own-key-only logic (PQ-20), funds locked | turning the key off with it | critical; otherwise info "keep the delegation as it is"; liveness only: info "its signatures would stop counting". Never through the card's sample account itself. Logic that takes other keys once the account adds them (curated in `facts.tsv` with the card's words: Ambire, Calibur, Nexus, Kernel, ...): "make sure another key is set first", warning at most |
 | self is or runs a fixed-gas wallet (PQ-14, CRITICAL) | any | critical, before the fork |
 | self is, or co-signs, a Safe or wallet with ECDSA owners (PQ-12) | any | info, long term (as exposed as a plain account); for a wallet whose signers cannot change: "plan with the other signers to move what it holds" |
-| target or holding, PQ-16 (own signature releases funds), funds locked or lost | `eoa`, `delegated` | warning, before key-off; `key-off`/`keyed`: critical, now |
-| same, liveness only | any | info: "some requests there need this account's own signature" |
+| target or holding, PQ-16 (own signature releases funds), funds locked or lost, no other exit on the card | `eoa`, `delegated` | warning, before key-off; `key-off`/`keyed`: critical, now |
+| same, liveness only, or another exit on the card (`facts.tsv`) | any | info: "some requests there need this account's own signature" |
 | target or holding, PQ-21 (entry by own signature) with funds locked | `eoa`, `delegated`: warning "withdraw first"; `key-off`: critical, now | otherwise info on entry, never "nothing is affected" |
-| signing a permit (verifying), PQ-19 permit token; target or verifying, PQ-19 non-token or PQ-21 | `key-off`, `keyed` | info, now ("approve, or use the direct call") |
+| signing a permit (verifying), PQ-19 permit token; signing for a PQ-19 non-token; PQ-21 | `key-off`, `keyed` | info, now ("approve, or use the direct call") |
 | holding a token whose permits this key signs (PQ-1/2, or PQ-19 when the card's signed path is a permit) | migration: warning "unless EIP-8151 is active when you turn the key off, the old key could still sign permits: move the balance first" (one folded line); key already off: info | none in the plain account view (nothing to do there) |
 | holding a PQ-19 token whose signed path is a vote delegation or a relayed call | any | none: no balance moves by it |
 | holding anything permit-related | `contract`, `unknown` | none (no key recovers to a contract; a state not read says nothing) |
@@ -292,6 +292,15 @@ not as an address; "why you see this" and the review line in the SDK; the SDK bo
 refuses a release claiming more than 30 days; `publish` needs the pinned keys and a sane clock; the draft cap's
 migration exception only for what turning the key off changes.
 
+Changed after review 4 (`.work/review-impl-4.md`: 76 of 93 new alerts backed, 17 of review 3's 20 now true): the
+EIP-7702 authorization note for logic that takes other keys; curated parties in `facts.tsv` (17 keys the cards say
+their contracts trust and no check's words place) and every curated fact's words checked against its card at build;
+a check's words outrank the getter's name; an owner of a manager or of an owner Safe is no party; "signer" for one
+stored key (a committee member only where the card says committee); PQ-16 with another exit and PQ-20 with liveness
+only say "some requests" or "signatures would stop counting"; PQ-21 and fixed signer sets worded from the card; no
+pool warning on the account view; delegate exposure only for passkey logic; no holding exposure; reviews counted
+only when they accept the card, and an AI-assisted review said as one.
+
 Kept against a review: templates ship in the (signed) data, not compiled into the SDK, so wording can be fixed
 without an SDK release; wallets may override any template by id. The server also accepts a raw transaction, for
 clients without the SDK.
@@ -299,7 +308,7 @@ clients without the SDK.
 ## 11. Open questions for Anon
 
 - Party links (signers, owners, fixers) are read from public card headers, but the card page does not show them
-  (`admin` is marked "not shown"). The snapshot ships 5,191 `fixer` links whose keys are those admins, so a reader
+  (`admin` is marked "not shown"). The snapshot ships 5,131 `fixer` links whose keys are those admins, so a reader
   can map card to admin; the invariant PQR-PUBLIC-ONLY holds only in the letter (no `admin` field). The addresses
   are public on chain and in the repository. Ship them (and reword the row), or drop `fixer` links?
 - Outreach first: should a named protocol's alert appear only some days after its team was told (a `notified` date)?

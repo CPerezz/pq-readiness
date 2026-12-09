@@ -37,7 +37,8 @@ const shortAddress = (a: string) => (a.length > 13 ? `${a.slice(0, 6)}...${a.sli
 export function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record<string, Finding>, labels?: Record<string, string>): string {
   const f = findings[a.finding];
   const r = a.relation;
-  const k = /^0x[0-9a-f]{64}$/.test(r.key) ? 'the code of a contract the registry lists' : shortAddress(r.key);
+  const hash = /^0x[0-9a-f]{64}$/.test(r.key);
+  const k = hash ? 'the code of a contract the registry lists' : shortAddress(r.key);
   const name = f?.project || shortAddress(f?.address || '');
   const label = (x: string) => (labels?.[x.toLowerCase()] ? `${labels[x.toLowerCase()]} (${shortAddress(x)})` : shortAddress(x));
   switch (r.context) {
@@ -45,11 +46,11 @@ export function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record
       if (r.kind === 'party') {
         if (r.role === 'fixer') return `This address can change ${name}.`;
         if (r.role === 'recent') return `This address signed the latest signature check on record at ${name}.`;
-        return `This address is ${r.role === 'member' ? 'a committee member' : `a ${r.role}`} that ${name} trusts.`;
+        return `This address is ${r.role === 'member' ? 'a committee member' : r.role === 'owner' ? 'an owner' : 'a signer'} that ${name} trusts.`;
       }
-      return r.kind === 'runs' ? `This account runs ${k === shortAddress(r.key) ? `the code of ${k}` : k}.` : 'This address is the contract the registry lists.';
+      return r.kind === 'runs' ? `This account runs ${hash ? k : `the code of ${k}`}.` : 'This address is the contract the registry lists.';
     case 'delegate':
-      return `This account runs, or would run, the logic at ${k}.`;
+      return `This account runs, or would run, ${hash ? k : `the logic at ${k}`}.`;
     case 'new_delegate':
       return `This transaction delegates this account to ${k}.`;
     case 'target':
@@ -80,10 +81,12 @@ export function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<
   const dates = [...new Set(cards.map((f) => f.as_of).filter(Boolean))].sort();
   const unreviewed = cards.filter((f) => !(f.evidence?.reviews > 0)).length;
   const ai = cards.some((f) => f.evidence?.by?.includes('ai-assisted'));
+  // `by` covers who reported and who reviewed: all AI-assisted means the review was too.
+  const aiOnly = cards.every((f) => f.evidence?.by?.length && f.evidence.by.every((b) => b === 'ai-assisted'));
   const state = dates.length ? `State of ${dates[dates.length - 1]}` : 'State date unknown';
   const made = ai ? 'written with AI assistance' : 'written by the registry';
   const review =
-    unreviewed === 0 ? 'reviewed' : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
+    unreviewed === 0 ? (aiOnly ? 'checked by a second AI-assisted pass' : 'reviewed') : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
   return `${state}, ${made}, ${review}.`;
 }
 

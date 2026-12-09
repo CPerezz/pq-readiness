@@ -71,6 +71,7 @@ export interface Finding {
   key_fixed?: boolean;
   /** The card's logic takes other keys once the account adds them. */
   other_keys?: boolean;
+  other_exit?: boolean;
   as_of?: string;
   depends_on?: string[];
   evidence: { level?: string; reviews: number; by: string[] };

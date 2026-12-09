@@ -58,6 +58,9 @@ pub struct Rule {
     /// Whether the card's logic takes other keys once the account adds them; absent accepts either.
     #[serde(default)]
     pub other_keys: Option<bool>,
+    /// Whether the card names another way out than the account's own signature; absent accepts either.
+    #[serde(default)]
+    pub other_exit: Option<bool>,
     #[serde(default)]
     pub context: Vec<String>,
     #[serde(default)]
@@ -157,7 +160,7 @@ impl Rules {
 
     /// Everything about a link that `variants` reads: links with equal facts get equal variants.
     pub fn facts(kind: Kind, role: Option<&str>, f: &Finding) -> String {
-        format!("{}|{role:?}|{}|{}|{}|{:?}|{}|{}|{}|{}|{:?}", kind.as_str(), f.category, f.pattern, f.severity, f.impact, f.token, f.key_fixed, f.permit, f.other_keys, f.depends_on)
+        format!("{}|{role:?}|{}|{}|{}|{:?}|{}|{}|{}|{}|{}|{:?}", kind.as_str(), f.category, f.pattern, f.severity, f.impact, f.token, f.key_fixed, f.permit, f.other_keys, f.other_exit, f.depends_on)
     }
 
     /// The disjoint request regions where a link of this kind and role to this finding becomes an alert, with the
@@ -177,6 +180,7 @@ impl Rules {
                     && r.key_fixed.is_none_or(|k| k == f.key_fixed)
                     && r.permit.is_none_or(|p| p == f.permit)
                     && r.other_keys.is_none_or(|k| k == f.other_keys)
+                    && r.other_exit.is_none_or(|k| k == f.other_exit)
             })
             .collect();
         let mut regions: BTreeMap<(String, String, String, String), BTreeSet<(usize, usize, usize)>> = BTreeMap::new();

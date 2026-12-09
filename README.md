@@ -33,9 +33,10 @@ Rules a wallet should keep (they are why the demo looks the way it does):
 - A note never blocks a signature and never sits in the security engine's gate; it is a separate line labelled
   "Quantum readiness", on a neutral surface (a dot carries the level), behind its own error boundary.
 - Signing screens show only `surface: 'signing'` alerts (what the action reaches); the account's own notes live on
-  the account view. While EIP-8151 is a draft nothing is above `info` outside the wallet's own "turn the key off"
-  flow (where it is at most `warning`); once it is scheduled, `critical` marks what locks or breaks unless the user
-  acts first.
+  the account view. While EIP-8151 is a draft, nothing that depends on it is above `info` outside the wallet's own
+  "turn the key off" flow (where it is at most `warning`); once it is scheduled, `critical` marks what locks or breaks
+  unless the user acts first. Quantum exposure depends on no draft: a deposit into a pool whose verifier cannot be
+  replaced (Tornado Cash, 0xbow) is a `warning` on the signing screen.
 - No alert means nothing to show: never a green "safe" state. `unavailable` means "could not check", never "clear".
 - Say why the user sees it: `whyText(alert, findings, labels)`; and how the cards were made: `provenance(alert, findings)` gives the state
   date and the review over every card a folded line covers. The registry's severity rates the contract for its
@@ -51,12 +52,17 @@ API answer is signed.
 
 ## Limits (say them when showing this)
 
-- The sentences are our templates over the registry's cards: AI-assisted, every state read on 2026-11-18, most
-  without an independent review. A hand sample of 80 alerts (review 3) found 20 with a sentence the card did not
-  back; each class it found has a rule, a vector and, where a machine can tell, an invariant, but the sample has not
-  been drawn again.
-- EIP-8151 is a draft and no key can be turned off on mainnet: everything above `info` is a preview.
-- No alert is not a clearance: the registry does not cover every contract.
+- The sentences are our templates over the registry's cards: every state read on 2026-11-18, every card written
+  with AI assistance, and "reviewed" means a second AI-assisted pass (8,364 of 9,340 cards have none). Hand samples
+  against the cards: 60 of 80 alerts backed in review 3, 76 of 93 in review 4 (17 of review 3's 20 then read true);
+  the classes review 4 found were fixed after it, and that sample has not been drawn again.
+- EIP-8151 is a draft and no key can be turned off on mainnet: every alert that depends on it is a preview. The
+  `warning` on a deposit into a pool whose verifier cannot be replaced depends on no draft.
+- A key the builder cannot place hears nothing: 74 cards about a stored signer name an account with no code and
+  link no key (`build` lists them; `facts.tsv` takes curated ones). No alert is not a clearance: the registry does
+  not cover every contract either.
+- The snapshot ships 5,129 admin links (card admins, marked "not shown" on the card page, public on chain): drop
+  them if the registry wants them unshown (DESIGN section 11).
 - Not decided or not built: who holds the signing key, a `notified` gate before a project's name appears, a built
   package with types, JSON Schema next to `spec/README.md`.
 

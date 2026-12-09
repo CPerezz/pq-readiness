@@ -1,14 +1,37 @@
 # Facts about published cards that the registry has no field for yet, each with the card's own words.
-# finding id<TAB>fact<TAB>evidence (the card's sentence)
+# finding id<TAB>fact<TAB>evidence (the card's words, verbatim: the build refuses a row whose words are not in the card)
 # other_keys: the card's logic takes other keys once the account adds them; the card's sample account has added none.
 ambireaccount7702-66b71dc6-7702-own-key-only	other_keys	The logic trusts the account's own key, and other keys only if the account adds them; it has added none.
 ambireaccount7702-9701ae64-7702-own-key-only	other_keys	The logic trusts the account's own key, and other keys only if the account adds them; it has added none.
 ambireaccount7702-d7974ab5-7702-own-key-only	other_keys	The logic trusts the account's own key, and other keys only if the account adds them; it has added none.
 caliburentry-ea6294f6-7702-own-key-only	other_keys	It has no registered key, so its signed calls and ERC-1271 replies count only if they recover to the account itself.
 contract-ce890746-7702-own-key-only	other_keys	It has no registered key, so its signed calls and ERC-1271 replies count only if they recover to the account itself.
-contract-1f6bd7a1-7702-own-key-only	other_keys	This account runs Nexus through an EIP-7702 delegation, and both of its signature validators accept only the account's own key.
+contract-1f6bd7a1-7702-own-key-only	other_keys	Install a validator owned by a separate key before giving this account the Nexus logic as real code
 contract-88b94086-7702-own-key-only	other_keys	Its user operations go to the default K1MeeValidator, which, with no owner stored, accepts only ECDSA signatures of the account itself.
 contract-f36a1461-7702-own-key-only	other_keys	Signed batches run only if the signature recovers to the account itself or passes a validator it enabled.
 kernel-147c622b-7702-own-key-only	other_keys	No validator is installed, so its user operations and signatures count only if they recover to the account.
 semimodularaccount7702-a79692b6-7702-own-key-only	other_keys	No other signer or validation module is installed, so its signatures count only if ECDSA recovers the account itself.
 smartwalletentry-405c6f5a-7702-own-key-only	other_keys	It has no registered owner, so its signatures count only if they recover to the account itself.
+# other_exit: the card names another way out than the account's own signature (a set of keys, a timeout, a direct call).
+centwallet-2b78a837-own-signature-only-exit	other_exit	Once all of a wallet's linked keys take real code, its balance stays here
+escrow-v1-0-b221ac66-own-signature-only-exit	other_exit	or the seller alone after its timeout
+localethereumescrows-867ffb5a-own-signature-only-exit	other_exit	release and cancel stay open by direct call
+localethereumescrows-9f543912-own-signature-only-exit	other_exit	A party with real code can still call release or cancel but cannot ask for a dispute
+# party:<role>:<address>: a key the card says its contract trusts, which no check's words place (implementation reviews 3 and 4).
+account-79383f1a-rotate-signer-before-migrating	party:signer:0x2fd9a6ef47e02641cc1ebd78956dab26f565a8f8	runs user operations and admin changes on its one admin's ECDSA signature
+account-a2a4bcc3-rotate-signer-before-migrating	party:signer:0xdbf3c8664d01db4852b4ba47c741ee3599548b76	runs user operations and admin changes on its one admin's ECDSA signature
+contract-b0800fc3-signer-upgrade-only	party:owner:0xc2beeeda75bbd3fcf7297b76d960d95539da1fc6	accepts an operation only when its single stored owner signed it
+contract-c4ff9e14-fixed-signer	party:owner:0x4c078f5c6d8ae27109385dec542e21781d4f58d5	run only with a signature of the owner fixed in the code
+hmnmanagerimplmainlogicv1-35298737-rotate-signer-before-migrating	party:signer:0x3bd68163145cfabf941d85bf9cc3fd46231bbf45	carries an ECDSA signature from its admin key or its owner key
+hmnmanagerimplmainlogicv1-35298737-rotate-signer-before-migrating	party:signer:0x494fcc4bd8bd40fac10d7173852d36d6a440ec6f	carries an ECDSA signature from its admin key or its owner key
+linkdropmastercopy-28c11707-rotate-signer-before-migrating	party:signer:0x2fd5a0fa2e9c67c91f1432195e80f6298ca22505	The campaign owner's account is one such signer and has no code today
+mfpurrs-76089822-fixed-signer	party:owner:0xacbde2489cc65a753e3b38dea50bf513f754a3a3	records a paid claim only with an ECDSA signature by its owner, set at deployment with no setter
+multisignwallet-a3d5699a-rotate-signer-before-migrating	party:owner:0x277476621af600a7a26db21d5b75536ac1e50f2f	the one owner is an account with an EIP-7702 delegation
+nexus-86567c5c-rotate-signer-before-migrating	party:owner:0x015a226aecc0f61d160b1dcc596cbe3ed9919ff1	recovers the stored owner's ECDSA signature
+primarymarketplace-46a3d1e0-fixed-signer	party:owner:0x4297cd9f411cf116251549abbdf5b5a52487b7cb	sells an auction item only at a price the fixed owner signed with ECDSA
+qredowalletimplementation-1c6c390a-wallets-fixed-signers	party:owner:0xcad3f0f22a52aaa3419605dfb601fc0f69db55c3	which anyone may send with an ECDSA signature of its one owner, set once at initialisation
+registrationcontroller-10eb6fec-rotate-signer-before-migrating	party:signer:0x768001056e4d89fd45bf74df3d91809f9beb1ee1	Custom fee terms need an ECDSA signature of the registry's domain owner
+zhartarentingcontract-049dbde4-rotate-signer-before-migrating	party:signer:0x5723759d679662cf931d686f129e3296d9545190	needs a listing signed by the stored protocol admin, checked with ECDSA
+zhartarentingcontract-53ea4448-rotate-signer-before-migrating	party:signer:0x5723759d679662cf931d686f129e3296d9545190	starts or extends a rental only when its stored admin has signed the listing with ECDSA
+zhartarentingcontract-7c9ba06f-rotate-signer-before-migrating	party:signer:0x5723759d679662cf931d686f129e3296d9545190	starts and extends rentals only with the protocol admin's ECDSA signature on the listing
+zhartarentingcontract-daec5a58-rotate-signer-before-migrating	party:signer:0x5723759d679662cf931d686f129e3296d9545190	Starting or extending a rental needs a listing that the protocol admin signed with ECDSA

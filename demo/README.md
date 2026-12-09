@@ -50,7 +50,7 @@ change, against Rabby `0ed467e`:
 | A deposit into 0xbow Privacy Pools or a Tornado Cash pool | a row on the signing screen: its verifiers cannot be replaced; plan to withdraw |
 | A send to the fixed-gas wallet | a row: that contract would stop working if EIP-8151 activates |
 | A Railgun transaction, a 1inch approval, a Seaport order, a DAI permit | nothing: no decision for the user there today (approvals show in the key-off preview instead) |
-| An EIP-7702 authorization to Ambire's logic | a note on Rabby's "not supported" screen: the delegate accepts only the account's own key |
+| An EIP-7702 authorization to Ambire's logic | a note on Rabby's "not supported" screen: fine as a delegation; the logic takes other keys once the account adds them, so add one before turning the key off |
 | Server stopped | the same notes, from the stored snapshot |
 
 Every note sits on a neutral surface (only its dot carries the level), never touches Sign, and renders nothing if

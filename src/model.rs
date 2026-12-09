@@ -49,6 +49,9 @@ pub struct Finding {
     /// The card's logic takes other keys once the account adds them (curated in `facts.tsv`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub other_keys: bool,
+    /// The card names another way out than the account's own signature (curated in `facts.tsv`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub other_exit: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub as_of: Option<String>,
     /// Protocol changes the card's effect needs (`eip-8151` for every category but quantum exposure).

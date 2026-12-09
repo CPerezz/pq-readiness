@@ -128,7 +128,10 @@ test('the review line covers every card of a folded alert', () => {
   const card = (id: string, reviews: number) => ({ id, as_of: '2026-11-18', evidence: { reviews, by: ['ai-assisted'] } }) as unknown as Finding;
   const findings = { a: card('a', 2), b: card('b', 0), c: card('c', 0) };
   expect(provenance({ finding: 'a', also: ['b', 'c'] }, findings)).toBe('State of 2026-11-18, written with AI assistance, 2 of 3 not independently reviewed.');
-  expect(provenance({ finding: 'a' }, findings)).toBe('State of 2026-11-18, written with AI assistance, reviewed.');
+  // Reported and reviewed only with AI assistance: the review is said to be one too.
+  expect(provenance({ finding: 'a' }, findings)).toBe('State of 2026-11-18, written with AI assistance, checked by a second AI-assisted pass.');
+  const team = { ...card('d', 1), evidence: { reviews: 1, by: ['ai-assisted', 'project-team'] } } as Finding;
+  expect(provenance({ finding: 'd' }, { d: team })).toBe('State of 2026-11-18, written with AI assistance, reviewed.');
   expect(provenance({ finding: 'b' }, findings)).toBe('State of 2026-11-18, written with AI assistance, not independently reviewed.');
 });
 
