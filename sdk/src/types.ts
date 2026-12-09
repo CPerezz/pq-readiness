@@ -96,7 +96,7 @@ export interface Report {
   /** Only when status is ok. Never a positive state: `none` means no note, not "safe". */
   verdict?: 'none' | Level;
   dataset: { version: string; registry_commit: string; as_of: string };
-  coverage: { as_of?: string; state_unknown: boolean };
+  coverage: { as_of?: string; state_unknown: boolean; state: State };
   alerts: Alert[];
   findings: Record<string, Finding>;
 }

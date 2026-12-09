@@ -110,7 +110,7 @@ impl Rules {
             }
         }
         for (name, t) in &self.templates {
-            for text in [Some(&t.headline), t.headline_many.as_ref(), Some(&t.body), Some(&t.action)].into_iter().flatten() {
+            for text in [Some(&t.headline), t.headline_many.as_ref(), Some(&t.body), t.body_many.as_ref(), Some(&t.action)].into_iter().flatten() {
                 for p in placeholders(text) {
                     if !PARAMS.contains(&p) {
                         return Err(format!("template {name}: unknown placeholder {{{p}}}"));
@@ -240,9 +240,8 @@ pub fn fill(text: &str, params: &BTreeMap<String, String>) -> String {
 }
 
 pub fn render(t: &Template, params: &BTreeMap<String, String>, count: usize) -> (String, String, String) {
-    let headline = match (&t.headline_many, count > 1) {
-        (Some(h), true) => h,
-        _ => &t.headline,
-    };
-    (fill(headline, params), fill(&t.body, params), fill(&t.action, params))
+    let many = count > 1;
+    let headline = t.headline_many.as_ref().filter(|_| many).unwrap_or(&t.headline);
+    let body = t.body_many.as_ref().filter(|_| many).unwrap_or(&t.body);
+    (fill(headline, params), fill(body, params), fill(&t.action, params))
 }

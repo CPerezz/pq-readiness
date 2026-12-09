@@ -413,7 +413,7 @@ token = true
 intent = ["migrate"]
 level = "warning"
 when = "before-key-off"
-template = "holding-permit"
+template = "holding-permit-migrate"
 
 [[rule]]
 id = "holding-permit"
@@ -546,6 +546,7 @@ headline_many = "{count} contracts no longer accept this account's key"
 [template.party-migrate]
 headline = "Replace this key at {name} before turning it off"
 body = "{Name} at {contract} accepts signatures only from keys it stores, and this account is its {role}. With the key off, under EIP-8151 (a draft), {name} would refuse it."
+body_many = "These contracts accept signatures only from keys they store, and this account is one of them. With the key off, under EIP-8151 (a draft), they would refuse it."
 action = "Have the contract's admin set a new {role} first. The registry card says how."
 fold = true
 headline_many = "Replace this key at {count} contracts before turning it off"
@@ -553,7 +554,8 @@ headline_many = "Replace this key at {count} contracts before turning it off"
 [template.party-notice]
 headline = "A contract trusts this account's key as its {role}"
 body = "{Name} at {contract} accepts signatures from this account. If this account turned its ECDSA key off, {name} would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this."
-action = "Nothing to do today. Before you turn this key off, replace it at {name}."
+body_many = "These contracts accept signatures from this account. If this account turned its ECDSA key off, they would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this."
+action = "Nothing to do today. Before you turn this key off, replace it at each of them."
 fold = true
 headline_many = "{count} contracts trust this account's key"
 
@@ -641,13 +643,23 @@ action = "If you rely on someone's signature here, settle before its signer turn
 [template.holding-permit]
 headline = "{Name} would keep accepting this account's old key"
 body = "{Name} at {contract} accepts permits signed with ECDSA only. If EIP-8151 (a draft) ships, turning this account's key off closes that. If not, the old key could still approve spending of this balance after you migrate."
+body_many = "These tokens accept permits signed with ECDSA only. If EIP-8151 (a draft) ships, turning this account's key off closes that. If not, the old key could still approve spending of these balances after you migrate."
 action = "Nothing to do today. When you migrate, move this balance to the new account first."
 fold = true
 headline_many = "{count} tokens you hold would keep accepting this account's old key"
 
+[template.holding-permit-migrate]
+headline = "Move your {name} balance before turning this key off"
+body = "{Name} at {contract} accepts permits signed with ECDSA only. Unless EIP-8151 (a draft) is active when you turn this key off, the old key could still approve spending of this balance."
+body_many = "These tokens accept permits signed with ECDSA only. Unless EIP-8151 (a draft) is active when you turn this key off, the old key could still approve spending of these balances."
+action = "Move these balances to the new account first, or wait until EIP-8151 is active."
+fold = true
+headline_many = "Move {count} token balances before turning this key off"
+
 [template.holding-permit-off]
 headline = "The old key may still move this account's {name}"
 body = "{Name} at {contract} accepts permits signed with ECDSA only. This account's key is off, but unless EIP-8151 (a draft) is active, the old key could still sign permits for this balance."
+body_many = "These tokens accept permits signed with ECDSA only. This account's key is off, but unless EIP-8151 (a draft) is active, the old key could still sign permits for these balances."
 action = "Move this balance to an account the old key does not control."
 fold = true
 headline_many = "The old key may still move {count} tokens of this account"
@@ -677,8 +689,8 @@ body = "{Name} at {contract} accepts orders signed with ECDSA. Signing this is n
 action = "Nothing to do now. Prefer exact-amount approvals to this contract."
 
 [template.approved-exposure]
-headline = "An approval of this account goes to a contract with a quantum finding"
-body = "{Name} at {contract} can spend what this account approved, on orders or messages signed with ECDSA, which a quantum computer could forge. No such computer exists today."
+headline = "{Name} would spend this approval on orders signed with today's keys"
+body = "{Name} at {contract} can spend what this account approves, on orders signed with ECDSA, which a quantum computer could forge. No such computer exists today."
 action = "Prefer exact-amount approvals for this contract."
 fold = true
 headline_many = "Approvals of this account go to {count} contracts with quantum findings"

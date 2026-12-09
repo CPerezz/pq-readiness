@@ -26,6 +26,7 @@ export interface Template {
   headline: string;
   headline_many?: string;
   body: string;
+  body_many?: string;
   action: string;
   fold?: boolean;
 }
@@ -55,7 +56,8 @@ export class BadRequest extends Error {}
 const STATES = ['eoa', 'delegated', 'key-off', 'keyed', 'contract', 'unknown'];
 const INTENTS = ['view', 'transact', 'sign', 'migrate'];
 const LEVELS = ['critical', 'warning', 'info'];
-const CONTEXTS = ['self', 'delegate', 'new_delegate', 'target', 'verifying', 'approved', 'holding'];
+/** Which context speaks for a finding matched twice at one level (as in compose.rs). */
+const PREFERENCE = ['delegate', 'self', 'new_delegate', 'target', 'verifying', 'approved', 'holding'];
 const SEVERITY = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL'];
 const MAX_SUBJECTS = 200;
 const ADDRESS = /^0x[0-9a-f]{40}$/;
@@ -215,11 +217,11 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
   const intent = intentOf(req);
   const subs = subjects(req, state, delegate, intent);
   const dataset = { version, registry_commit: s.registry_commit, as_of: s.as_of };
-  const coverage = { as_of: s.as_of, state_unknown: state === 'unknown' };
+  const coverage = { as_of: s.as_of, state_unknown: state === 'unknown', state };
   if ((req.chain_id ?? 1) !== s.chain_id) return { schema: 1, status: 'unsupported_chain', dataset, coverage, alerts: [], findings: {} };
 
   const best = new Map<number, { v: Variant; sub: Subject; rel: Rel }>();
-  const order = (v: Variant, sub: Subject) => [rank(LEVELS, v.level), rank(CONTEXTS, sub.context)];
+  const order = (v: Variant, sub: Subject) => [rank(LEVELS, v.level), rank(PREFERENCE, sub.context)];
   for (const sub of subs) {
     for (const rel of s.relations[sub.key] ?? []) {
       const v = s.variants[rel.v]?.find((x) => x.contexts.includes(sub.context) && x.states.includes(state) && x.intents.includes(intent));
@@ -232,6 +234,9 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
       best.set(rel.f, { v, sub, rel });
     }
   }
+  // A finding through shared code says nothing new when the account's own card has the same pattern.
+  const own = new Set([...best].filter(([, x]) => x.rel.k === 'contract').map(([fi]) => s.findings[fi].pattern));
+  for (const [fi, x] of [...best]) if (x.rel.k === 'runs' && own.has(s.findings[fi].pattern)) best.delete(fi);
   const groups = new Map<string, { f: Finding; v: Variant; sub: Subject; rel: Rel }[]>();
   for (const [fi, x] of best) {
     const fold = s.templates[x.v.template]?.fold === true;
@@ -257,7 +262,7 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
       template: v.template,
       params,
       headline: fill(items.length > 1 && t.headline_many ? t.headline_many : t.headline, params),
-      body: fill(t.body, params),
+      body: fill(items.length > 1 && t.body_many ? t.body_many : t.body, params),
       action: fill(t.action, params),
       rule: v.rule,
       relation: { context: sub.context, ...(sub.via ? { via: sub.via } : {}), kind: rel.k, ...(rel.r ? { role: rel.r } : {}), key: sub.key },

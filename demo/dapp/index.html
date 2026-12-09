@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PQ readiness demo dapp</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; max-width: 640px; margin: 40px auto; color: #192945; }
+  h1 { font-size: 20px; } p.small { color: #6a7587; font-size: 13px; }
+  button { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 12px 14px; border: 1px solid #d3d8e0;
+           border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+  button:hover { border-color: #7084ff; } button small { display: block; color: #6a7587; }
+  #who { font-family: ui-monospace, monospace; font-size: 13px; } pre { white-space: pre-wrap; color: #6a7587; font-size: 12px; }
+</style>
+<h1>Demo dapp</h1>
+<p class="small">Each button sends one request to the wallet. Nothing here is signed or sent: the demo accounts are
+watch-only.</p>
+<p>Connected: <span id="who">not connected</span></p>
+<button id="connect">Connect wallet</button>
+<button id="tornado">Deposit 0.1 ETH into a Tornado Cash pool<small>deposit(bytes32) on 0x12D6...B8Fc, the 0.1 ETH pool</small></button>
+<button id="railgun">Shield into Railgun<small>a call to Railgun's smart wallet 0xFA70...4B9</small></button>
+<button id="fixedgas">Send 0.1 ETH to a smart wallet<small>to 0xfd1e...9551, a wallet with a fixed gas budget for signature checks</small></button>
+<button id="approve1inch">Approve the 1inch router to spend USDC<small>approve(spender) on USDC</small></button>
+<button id="seaport">Sign a Seaport order<small>eth_signTypedData_v4 for Seaport 1.6</small></button>
+<button id="permit">Sign a DAI permit for the 1inch router<small>eth_signTypedData_v4 for DAI</small></button>
+<button id="auth7702">Upgrade this account (EIP-7702)<small>a type 4 transaction delegating to Ambire's account logic</small></button>
+<pre id="out"></pre>
+<script>
+const eth = window.ethereum, out = document.getElementById('out');
+let from;
+const rnd = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const pad = (a) => a.toLowerCase().replace('0x', '').padStart(64, '0');
+const on = (id, fn) => (document.getElementById(id).onclick = () =>
+  fn().then((r) => (out.textContent = JSON.stringify(r)), (e) => (out.textContent = e.message)));
+const send = (tx) => eth.request({ method: 'eth_sendTransaction', params: [{ from, chainId: '0x1', ...tx }] });
+on('connect', async () => {
+  await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x1' }] }).catch(() => {});
+  [from] = await eth.request({ method: 'eth_requestAccounts' });
+  document.getElementById('who').textContent = from;
+  return from;
+});
+on('tornado', () => send({ to: '0x12D66f87A04A9E220743712cE6d9bB1B5616B8Fc', value: '0x16345785d8a0000', data: '0xb214faa5' + '00' + rnd(31) }));
+on('railgun', () => send({ to: '0xFA7093CDD9EE6932B4eb2c9e1cde7CE00B1FA4b9', value: '0x0', data: '0x' }));
+on('fixedgas', () => send({ to: '0xfd1e02b42694e845fbf28741e5ce9881507d9551', value: '0x16345785d8a0000' }));
+on('approve1inch', () => send({ to: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', data: '0x095ea7b3' + pad('0x111111125421cA6dc452d289314280a0f8842A65') + '00'.repeat(28) + '05f5e100' }));
+const domain712 = [{ name: 'name', type: 'string' }, { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }];
+on('seaport', () => eth.request({ method: 'eth_signTypedData_v4', params: [from, JSON.stringify({
+  types: { EIP712Domain: domain712,
+    OrderComponents: [{ name: 'offerer', type: 'address' }, { name: 'zone', type: 'address' }, { name: 'startTime', type: 'uint256' }, { name: 'endTime', type: 'uint256' }, { name: 'salt', type: 'uint256' }, { name: 'counter', type: 'uint256' }] },
+  primaryType: 'OrderComponents',
+  domain: { name: 'Seaport', version: '1.6', chainId: 1, verifyingContract: '0x0000000000000068F116a894984e2DB1123eB395' },
+  message: { offerer: from, zone: '0x0000000000000000000000000000000000000000', startTime: 0, endTime: 4102444800, salt: 1, counter: 0 } })] }));
+on('permit', () => eth.request({ method: 'eth_signTypedData_v4', params: [from, JSON.stringify({
+  types: { EIP712Domain: domain712,
+    Permit: [{ name: 'holder', type: 'address' }, { name: 'spender', type: 'address' }, { name: 'nonce', type: 'uint256' }, { name: 'expiry', type: 'uint256' }, { name: 'allowed', type: 'bool' }] },
+  primaryType: 'Permit',
+  domain: { name: 'Dai Stablecoin', version: '1', chainId: 1, verifyingContract: '0x6B175474E89094C44Da98b954EedeAC495271d0F' },
+  message: { holder: from, spender: '0x111111125421cA6dc452d289314280a0f8842A65', nonce: 0, expiry: 0, allowed: true } })] }));
+on('auth7702', () => send({ to: from, type: '0x4', authorizationList: [{ chainId: '0x1', address: '0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d', nonce: '0x0', yParity: '0x0', r: '0x' + rnd(32), s: '0x' + rnd(32) }] }));
+</script>
+</html>

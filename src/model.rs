@@ -120,6 +120,9 @@ pub struct Template {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub headline_many: Option<String>,
     pub body: String,
+    /// The body when several findings fold into one alert.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub body_many: Option<String>,
     pub action: String,
     /// Alerts of this template fold into one line (holdings, many contracts).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -311,6 +314,8 @@ pub struct Coverage {
     pub as_of: Option<String>,
     /// The account's state could not be read, so delegate and key-off notes may be missing.
     pub state_unknown: bool,
+    /// The account state the report was decided for.
+    pub state: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

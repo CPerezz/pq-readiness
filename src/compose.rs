@@ -4,10 +4,12 @@
 
 use crate::build::{is_address, is_hash, sha256_hex};
 use crate::model::*;
-use crate::rules::{rank, render, CONTEXTS, INTENTS, LEVELS, STATES};
+use crate::rules::{rank, render, INTENTS, LEVELS, STATES};
 use std::collections::{BTreeMap, HashMap};
 
 const SEVERITY: [&str; 5] = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL"];
+/// Which context speaks for a finding matched twice at one level: the delegate's wording names the logic itself.
+const PREFERENCE: [&str; 7] = ["delegate", "self", "new_delegate", "target", "verifying", "approved", "holding"];
 /// Most subjects one request may ask about.
 pub const MAX_SUBJECTS: usize = 200;
 
@@ -225,7 +227,7 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
     let intent = intent_of(req)?;
     let subs = subjects(req, state, delegate.as_deref(), intent)?;
     let info = DatasetInfo { version: version.to_string(), registry_commit: s.registry_commit.clone(), as_of: s.as_of.clone() };
-    let coverage = Coverage { as_of: Some(s.as_of.clone()), state_unknown: state == "unknown" };
+    let coverage = Coverage { as_of: Some(s.as_of.clone()), state_unknown: state == "unknown", state: state.to_string() };
     if req.chain_id != s.chain_id {
         return Ok(Report { schema: SCHEMA, status: "unsupported_chain".into(), verdict: None, dataset: info, coverage, alerts: vec![], findings: BTreeMap::new() });
     }
@@ -238,7 +240,7 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
             }) else {
                 continue;
             };
-            let order = |v: &Variant, sub: &Subject| (rank(&LEVELS, &v.level), rank(&CONTEXTS, sub.context));
+            let order = |v: &Variant, sub: &Subject| (rank(&LEVELS, &v.level), rank(&PREFERENCE, sub.context));
             match best.get(&rel.finding) {
                 Some((ov, os, _)) if order(ov, os) <= order(v, sub) => {}
                 _ => {
@@ -247,6 +249,9 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
             }
         }
     }
+    // A finding through shared code says nothing new when the account's own card has the same pattern.
+    let own: Vec<&str> = best.iter().filter(|(_, (_, _, r))| r.kind == Kind::Contract).map(|(fi, _)| s.findings[*fi].pattern.as_str()).collect();
+    best.retain(|fi, (_, _, r)| r.kind != Kind::Runs || !own.contains(&s.findings[*fi].pattern.as_str()));
     // Fold: one line per template (and per subject, unless the template folds across subjects).
     let mut groups: BTreeMap<(usize, String, String, &str, String), Vec<(&Finding, &Variant, &Subject, &Rel)>> = BTreeMap::new();
     for (fi, (v, sub, rel)) in best {

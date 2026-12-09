@@ -20,3 +20,4 @@ aggregationrouterv6-11111112-lop-order-sig-scheme-select
 gpv2settlement-9008d19f-cow-order-sig-scheme-select
 seaport-000000000000-seaport-order-sig
 morpho-bbbbbbbb-authorization-signature
+proxy-225d3822-safe-owner-ecdsa-keys

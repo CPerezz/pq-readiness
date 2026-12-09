@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "1cb2ec29a8e58d2f",
+  "version": "d89522f3edcb0674",
   "serial": 1796774400,
   "built_at": "2026-12-09T00:00:00Z",
   "expires_at": "2026-12-23T00:00:00Z",
@@ -9,9 +9,9 @@
   "registry_as_of": "2026-12-09T01:13:59+01:00",
   "layout": "snapshot",
   "snapshot": {
-    "path": "snapshot.1cb2ec29a8e58d2f.json",
-    "sha256": "1cb2ec29a8e58d2f6ddff5c9941cda2041a5dffd75380d076605923e3d488fec",
-    "bytes": 57337
+    "path": "snapshot.d89522f3edcb0674.json",
+    "sha256": "d89522f3edcb0674934c9d5c250f980988d52956d7a0fe18f85ec07a23f3d9af",
+    "bytes": 60279
   },
   "changes": {
     "eip-8151": {
@@ -19,15 +19,15 @@
     }
   },
   "counts": {
-    "findings": 22,
-    "keys": 76,
+    "findings": 23,
+    "keys": 81,
     "links.component": 19,
-    "links.contract": 22,
-    "links.party": 17,
-    "links.runs": 20,
+    "links.contract": 23,
+    "links.party": 21,
+    "links.runs": 21,
     "party.fixer": 7,
     "party.member": 0,
-    "party.owner": 8,
+    "party.owner": 12,
     "party.signer": 2,
     "variant_sets": 23
   }
