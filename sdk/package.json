@@ -1,0 +1,9 @@
+{
+  "name": "@pq-readiness/client",
+  "version": "0.1.0",
+  "description": "What the post-quantum findings registry says about an account, a transaction or a signature request",
+  "type": "module",
+  "main": "src/index.ts",
+  "license": "CC0-1.0",
+  "scripts": { "test": "bun test", "typecheck": "tsc --noEmit -p ." }
+}

@@ -1,0 +1,272 @@
+/**
+ * The decision of `src/compose.rs`, on the device: the subjects of a request, the variant each link falls in, one
+ * alert per finding, folded and ordered. `spec/vectors.json` holds cases both must answer alike.
+ */
+import type { Account, Alert, CheckRequest, Finding, Kind, Report } from './types';
+
+export interface Rel {
+  f: number;
+  k: Kind;
+  r?: string;
+  n?: string;
+  v: number;
+}
+
+export interface Variant {
+  contexts: string[];
+  states: string[];
+  intents: string[];
+  level: Alert['level'];
+  when: Alert['when'];
+  template: string;
+  rule: string;
+}
+
+export interface Template {
+  headline: string;
+  headline_many?: string;
+  body: string;
+  action: string;
+  fold?: boolean;
+}
+
+export interface Indicator {
+  prefix: string;
+  len: number;
+  state: string;
+  delegate?: boolean;
+}
+
+export interface Snapshot {
+  schema: number;
+  chain_id: number;
+  registry_commit: string;
+  as_of: string;
+  changes: Record<string, { status: string; fork?: string }>;
+  indicators: Indicator[];
+  templates: Record<string, Template>;
+  variants: Variant[][];
+  findings: Finding[];
+  relations: Record<string, Rel[]>;
+}
+
+export class BadRequest extends Error {}
+
+const STATES = ['eoa', 'delegated', 'key-off', 'keyed', 'contract', 'unknown'];
+const INTENTS = ['view', 'transact', 'sign', 'migrate'];
+const LEVELS = ['critical', 'warning', 'info'];
+const CONTEXTS = ['self', 'delegate', 'new_delegate', 'target', 'verifying', 'approved', 'holding'];
+const SEVERITY = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL'];
+const MAX_SUBJECTS = 200;
+const ADDRESS = /^0x[0-9a-f]{40}$/;
+const HASH = /^0x[0-9a-f]{64}$/;
+const HEX = /^0x([0-9a-f]{2})*$/;
+
+const rank = (list: readonly string[], v: string) => {
+  const i = list.indexOf(v);
+  return i < 0 ? list.length : i;
+};
+
+/** Selector -> [argument index, role] of the address arguments a user should know about (as in compose.rs). */
+const DECODED: Record<string, [number, string][]> = {
+  '0x095ea7b3': [[0, 'spender']],
+  '0x39509351': [[0, 'spender']],
+  '0xa22cb465': [[0, 'operator']],
+  '0xa9059cbb': [[0, 'recipient']],
+  '0x23b872dd': [[1, 'recipient']],
+  '0x42842e0e': [[1, 'recipient']],
+  '0xb88d4fde': [[1, 'recipient']],
+  '0xf242432a': [[1, 'recipient']],
+  '0x87517c45': [[1, 'spender']],
+};
+
+export function addressArgs(data: string): [string, string][] {
+  const d = data.toLowerCase();
+  if (!HEX.test(d) || d.length < 10) return [];
+  const out: [string, string][] = [];
+  for (const [i, role] of DECODED[d.slice(0, 10)] ?? []) {
+    const w = d.slice(10 + i * 64, 10 + (i + 1) * 64);
+    if (w.length === 64 && /^0{24}/.test(w)) out.push([role, '0x' + w.slice(24)]);
+  }
+  return out;
+}
+
+export function short(a: string): string {
+  return a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a;
+}
+
+export function clip(s: string, n: number): string {
+  const c = [...s];
+  return c.length <= n ? s : c.slice(0, n - 3).join('') + '...';
+}
+
+const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', fixer: 'admin' };
+
+export function paramsFor(project: string, contract: string, key: string, role: string | undefined, note: string | undefined, category: string, date: string, count: number): Record<string, string> {
+  const name = project === '' ? 'the contract' : clip(project, 32);
+  return {
+    name,
+    Name: project === '' ? 'The contract' : name,
+    contract: short(contract),
+    key: short(key),
+    role: (role !== undefined && ROLE_WORD[role]) || 'key',
+    note: note ?? 'dependency',
+    category,
+    date,
+    count: String(count),
+  };
+}
+
+export function fill(text: string, params: Record<string, string>): string {
+  return text
+    .replace(/\{([^{}]*)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(params, k) ? params[k] : m))
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** The account's state, and its delegate when the code names one. */
+export function accountState(a: Account, indicators: Indicator[]): [string, string | undefined] {
+  if (a.state != null) {
+    if (!STATES.includes(a.state)) throw new BadRequest(`account.state: ${JSON.stringify(a.state)} is not one of ${STATES.join(', ')}`);
+    return [a.state, a.delegate ?? undefined];
+  }
+  if (a.code != null) {
+    const c = a.code.toLowerCase();
+    if (!HEX.test(c)) throw new BadRequest('account.code: not 0x-prefixed hex');
+    if (c === '0x') return ['eoa', undefined];
+    for (const ind of indicators) {
+      if (c.startsWith(ind.prefix) && (c.length - 2) / 2 === ind.len) {
+        const d = ind.delegate && c.length >= 48 ? '0x' + c.slice(8, 48) : undefined;
+        return [ind.state, a.delegate ?? d];
+      }
+    }
+    return ['contract', a.delegate ?? undefined];
+  }
+  return a.delegate != null ? ['delegated', a.delegate] : ['unknown', undefined];
+}
+
+function intentOf(req: CheckRequest): string {
+  if (req.intent == null) return req.tx ? 'transact' : req.typed_data ? 'sign' : 'view';
+  if (!INTENTS.includes(req.intent)) throw new BadRequest(`intent: ${JSON.stringify(req.intent)} is not one of ${INTENTS.join(', ')}`);
+  return req.intent;
+}
+
+interface Subject {
+  context: string;
+  via?: string;
+  key: string;
+}
+
+function subjects(req: CheckRequest, state: string, delegate: string | undefined, intent: string): Subject[] {
+  const addr = (field: string, v: unknown) => {
+    const a = String(v).toLowerCase();
+    if (!ADDRESS.test(a)) throw new BadRequest(`${field}: ${JSON.stringify(a)} is not a 0x-prefixed 20-byte address`);
+    return a;
+  };
+  const out: Subject[] = [{ context: 'self', key: addr('account.address', req.account.address) }];
+  const runsCtx = state === 'delegated' || state === 'key-off' ? 'delegate' : 'self';
+  const dest = intent === 'migrate' ? req.migration?.delegate : undefined;
+  if (dest != null) {
+    out.push({ context: 'delegate', key: addr('migration.delegate', dest) });
+  } else {
+    if (delegate != null) out.push({ context: 'delegate', key: addr('account.delegate', delegate) });
+    for (const r of req.account.running ?? []) out.push({ context: runsCtx, key: addr('account.running[]', r) });
+    for (const h of req.account.code_hashes ?? []) {
+      const x = String(h).toLowerCase();
+      if (!HASH.test(x)) throw new BadRequest(`account.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
+      out.push({ context: runsCtx, key: x });
+    }
+  }
+  const tx = req.tx;
+  if (tx) {
+    if (tx.to != null) out.push({ context: 'target', via: 'to', key: addr('tx.to', tx.to) });
+    if (tx.data != null) {
+      if (!HEX.test(tx.data.toLowerCase())) throw new BadRequest('tx.data: not 0x-prefixed hex');
+      for (const [via, a] of addressArgs(tx.data)) out.push({ context: via === 'spender' || via === 'operator' ? 'approved' : 'target', via, key: a });
+    }
+    for (const a of tx.authorization_list ?? []) out.push({ context: 'new_delegate', key: addr('tx.authorization_list[].address', a.address) });
+  }
+  const td = req.typed_data;
+  if (td) {
+    if (td.verifying_contract != null) out.push({ context: 'verifying', key: addr('typed_data.verifying_contract', td.verifying_contract) });
+    for (const a of td.addresses ?? []) out.push({ context: 'approved', via: 'message', key: addr('typed_data.addresses[]', a) });
+  }
+  for (const h of req.holdings ?? []) out.push({ context: 'holding', key: addr('holdings[]', h) });
+  for (const h of req.approved ?? []) out.push({ context: 'approved', key: addr('approved[]', h) });
+  if (out.length > MAX_SUBJECTS) throw new BadRequest(`${out.length} subjects in one request (limit ${MAX_SUBJECTS})`);
+  return out;
+}
+
+export function surface(context: string, intent: string): Alert['surface'] {
+  if (intent === 'migrate') return 'migration';
+  return intent !== 'view' && ['target', 'verifying', 'approved', 'new_delegate'].includes(context) ? 'signing' : 'account';
+}
+
+export type Sha256 = (text: string) => Promise<string>;
+
+/** What changes when anything a user saw changes (as in compose.rs). */
+export function revInput(v: Variant, f: Finding): string {
+  return [v.level, v.when, v.template, f.id, f.severity, f.status, f.title, f.what_happens ?? '', f.team_action ?? ''].join('|');
+}
+
+export async function decide(s: Snapshot, version: string, req: CheckRequest, sha256: Sha256): Promise<Report> {
+  const [state, delegate] = accountState(req.account, s.indicators);
+  const intent = intentOf(req);
+  const subs = subjects(req, state, delegate, intent);
+  const dataset = { version, registry_commit: s.registry_commit, as_of: s.as_of };
+  const coverage = { as_of: s.as_of, state_unknown: state === 'unknown' };
+  if ((req.chain_id ?? 1) !== s.chain_id) return { schema: 1, status: 'unsupported_chain', dataset, coverage, alerts: [], findings: {} };
+
+  const best = new Map<number, { v: Variant; sub: Subject; rel: Rel }>();
+  const order = (v: Variant, sub: Subject) => [rank(LEVELS, v.level), rank(CONTEXTS, sub.context)];
+  for (const sub of subs) {
+    for (const rel of s.relations[sub.key] ?? []) {
+      const v = s.variants[rel.v]?.find((x) => x.contexts.includes(sub.context) && x.states.includes(state) && x.intents.includes(intent));
+      if (!v) continue;
+      const old = best.get(rel.f);
+      if (old) {
+        const [a, b] = [order(old.v, old.sub), order(v, sub)];
+        if (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1])) continue;
+      }
+      best.set(rel.f, { v, sub, rel });
+    }
+  }
+  const groups = new Map<string, { f: Finding; v: Variant; sub: Subject; rel: Rel }[]>();
+  for (const [fi, x] of best) {
+    const fold = s.templates[x.v.template]?.fold === true;
+    const key = JSON.stringify([rank(LEVELS, x.v.level), x.v.template, x.v.when, x.sub.context, fold ? '' : x.sub.key]);
+    const g = groups.get(key) ?? [];
+    g.push({ f: s.findings[fi], ...x });
+    groups.set(key, g);
+  }
+  const alerts: Alert[] = [];
+  const findings: Record<string, Finding> = {};
+  for (const items of groups.values()) {
+    items.sort((a, b) => rank(SEVERITY, a.f.severity) - rank(SEVERITY, b.f.severity) || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0));
+    const { f, v, sub, rel } = items[0];
+    const t = s.templates[v.template];
+    const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, f.category_name ?? f.category, f.as_of ?? '', items.length);
+    for (const it of items) findings[it.f.id] = it.f;
+    alerts.push({
+      id: `${f.id}:${sub.context}`,
+      rev: (await sha256(revInput(v, f))).slice(0, 12),
+      level: v.level,
+      when: v.when,
+      surface: surface(sub.context, intent),
+      template: v.template,
+      params,
+      headline: fill(items.length > 1 && t.headline_many ? t.headline_many : t.headline, params),
+      body: fill(t.body, params),
+      action: fill(t.action, params),
+      rule: v.rule,
+      relation: { context: sub.context, ...(sub.via ? { via: sub.via } : {}), kind: rel.k, ...(rel.r ? { role: rel.r } : {}), key: sub.key },
+      depends_on: f.depends_on ?? [],
+      finding: f.id,
+      ...(items.length > 1 ? { also: items.slice(1).map((x) => x.f.id) } : {}),
+    });
+  }
+  const sev = (a: Alert) => rank(SEVERITY, findings[a.finding].severity);
+  alerts.sort((a, b) => rank(LEVELS, a.level) - rank(LEVELS, b.level) || sev(a) - sev(b) || (a.finding < b.finding ? -1 : a.finding > b.finding ? 1 : 0));
+  return { schema: 1, status: 'ok', verdict: alerts[0]?.level ?? 'none', dataset, coverage, alerts, findings };
+}

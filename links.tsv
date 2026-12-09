@@ -1,0 +1,3 @@
+# Curated links: contracts that rely on a published finding's contract, where no check of the card shows it.
+# Links the cards' own checks show (a pool whose verifier() is the card's contract) are found by the builder.
+# address<TAB>finding id<TAB>note: what the contract uses the finding's contract as (ASCII, <= 40 chars)<TAB>evidence anyone can re-run
