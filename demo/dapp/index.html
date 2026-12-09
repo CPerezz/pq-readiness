@@ -33,8 +33,8 @@ const on = (id, fn) => (document.getElementById(id).onclick = () =>
   fn().then((r) => (out.textContent = JSON.stringify(r)), (e) => (out.textContent = e.message)));
 const send = (tx) => eth.request({ method: 'eth_sendTransaction', params: [{ from, chainId: '0x1', ...tx }] });
 on('connect', async () => {
-  await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x1' }] }).catch(() => {});
   [from] = await eth.request({ method: 'eth_requestAccounts' });
+  await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x1' }] }).catch(() => {});
   document.getElementById('who').textContent = from;
   return from;
 });

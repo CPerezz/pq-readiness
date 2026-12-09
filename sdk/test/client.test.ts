@@ -1,7 +1,7 @@
 // The client's promises to a wallet: it never throws and never waits past its timeout; it accepts only a signed,
 // unexpired dataset whose serial does not go back; it answers from the snapshot it holds when the network fails.
 import { expect, test } from 'bun:test';
-import { createClient, type ClientOptions, type Finding, FOOTER, learnMoreUrl, provenance, resolve, typedDataRef, type Storage } from '../src/index';
+import { createClient, type ClientOptions, type Finding, FOOTER, learnMoreUrl, provenance, REPORT_URL, reportUrl, resolve, typedDataRef, type Storage } from '../src/index';
 
 const root = new URL('../../spec/', import.meta.url);
 const dir = new URL('fixture/data/current/', root);
@@ -133,6 +133,8 @@ test('provenance covers every finding of a folded alert', () => {
   const team = { ...card('d', 1), evidence: { reviews: 1, by: ['ai-assisted', 'project-team'] } } as Finding;
   expect(provenance({ finding: 'd' }, { d: team })).toBe('State of 2026-11-18, written with AI assistance, reviewed.');
   expect(provenance({ finding: 'b' }, findings)).toBe('State of 2026-11-18, written with AI assistance, not independently reviewed.');
+  // A curated finding says who keeps it, since the registry does not list it.
+  expect(provenance({ finding: 'e' }, { e: { ...card('e', 2), curated: true } })).toBe('State of 2026-11-18, written with AI assistance, checked by a second AI-assisted pass, kept by pq-readiness.');
 });
 
 test('accepts a manifest signed by any pinned key (key rotation)', async () => {
@@ -329,4 +331,8 @@ test('links point at the pinned registry origin only', () => {
   expect(learnMoreUrl({ address: '0xCE172CE1F20EC0B3728C9965470EAF994A03557A', curated: true })).toBe('https://github.com/CPerezz/pq-readiness/blob/main/curated/README.md#0xce172ce1f20ec0b3728c9965470eaf994a03557a');
   expect(learnMoreUrl({ address: 'javascript:alert(1)' })).toBe('https://ethereum.github.io/pq-chain-analysis/');
   expect(FOOTER).toContain('Nobody from this effort will ask');
+  // Reports about notes that all come from curated findings go to this repository, not the registry.
+  expect(reportUrl([{ curated: true }])).toBe('https://github.com/CPerezz/pq-readiness/issues');
+  expect(reportUrl([{ curated: true }, {}])).toBe(REPORT_URL);
+  expect(reportUrl([])).toBe(REPORT_URL);
 });

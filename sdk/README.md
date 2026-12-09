@@ -122,10 +122,11 @@ written for the contract's team: show it labelled as such, never as your own wor
 | Helper | |
 |---|---|
 | `whyText(alert, findings, labels?)` | "This account holds DAI (0x6b17...1d0f)." `labels` maps addresses to your own token symbols |
-| `provenance(alert, findings)` | "State of 2026-11-18, written with AI assistance, 9 of 14 not independently reviewed." |
+| `provenance(alert, findings)` | "State of 2026-11-18, written with AI assistance, 9 of 14 not independently reviewed." A curated finding adds "kept by pq-readiness" |
 | `learnMoreUrl(finding)` | The finding's page on the registry's site, or on [curated/README.md](../curated/README.md) for a curated one. Never open a URL that arrived in data |
 | `FOOTER` | The fixed line under every list of alerts: nobody will ask for keys, signatures, approvals or transactions |
-| `REPORT_URL` | Where a user reports a note that looks wrong |
+| `REPORT_URL` | Where a user reports a note that looks wrong: the registry's issues |
+| `reportUrl(findings)` | Where to report the notes of a list: this repository's issues when they all come from curated findings, else `REPORT_URL` |
 
 Keep the five rules of [INTEGRATION.md](../INTEGRATION.md#hook-it-into-a-wallet), and two more:
 

@@ -1,8 +1,8 @@
 # The hosted feed, https://cperezz.github.io/pq-readiness: the registry's main, built with this repository's rules,
 # signed with the feed key and served on GitHub Pages. The registry's own site follows each merge to its main; this
-# follows the registry. Every 15 minutes `look` checks whether the registry's main, rules.toml, links.tsv or facts.tsv
-# moved, or the live release has less than a week left; `feed` then builds, and publishes and deploys when the
-# snapshot changed or needs renewing. CI gives publish's --ack: each run's summary says what changed.
+# follows the registry. Every 15 minutes `look` checks whether the registry's main, rules.toml, links.tsv, facts.tsv or
+# curated/findings.sql moved, or the live release has less than a week left; `feed` then builds, and publishes and
+# deploys when the snapshot changed or needs renewing. CI gives publish's --ack: each run's summary says what changed.
 name: feed
 
 on:

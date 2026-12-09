@@ -3,7 +3,8 @@
 Findings this repository keeps itself, for contracts the registry does not list but whose users still need the
 warning. `findings.sql` holds them in the registry's own database format; `pqready build --curated
 curated/findings.sql` adds them to a release, marked `curated`, and a wallet's "learn more" link for one of them
-opens this page.
+opens this page. A note from one of them that looks wrong is reported in
+[this repository's issues](https://github.com/CPerezz/pq-readiness/issues), not the registry's.
 
 ## 0xce172ce1f20ec0b3728c9965470eaf994a03557a
 

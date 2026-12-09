@@ -113,14 +113,21 @@ try {
     for (const p of ctx.pages()) if (p.url().includes('notification.html')) await p.close().catch(() => {});
     await wait(1500);
   };
+  // Rabby sometimes closes its approval window and opens a new one: take the newest once it has stayed open 3 s.
   const approval = async (button) => {
     await closeApprovals();
-    const next = ctx.waitForEvent('page', { timeout: 20000 });
     await dapp.click(`#${button}`);
-    const n = await next;
+    let n, since = 0;
+    for (let t = 0; t < 30000; t += 500) {
+      await wait(500);
+      const newest = ctx.pages().filter((p) => p.url().includes('notification.html')).at(-1);
+      if (newest !== n) [n, since] = [newest, t];
+      if (n && t - since >= 3000) break;
+    }
+    if (!n) throw new Error(`no approval window for ${button}`);
     await n.setViewportSize({ width: 400, height: 760 });
     await n.waitForLoadState();
-    await wait(7000);
+    await wait(4000);
     return n;
   };
   const connect = await approval('connect');

@@ -19,7 +19,7 @@ export { addressArgs, decide, type Snapshot } from './lookup.js';
 
 /** Shown under every list of alerts. Fixed here, not in data. */
 export const FOOTER =
-  'This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
+  'This is a read-only note built from public post-quantum findings. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
 
 /** The registry's public site. A wallet links findings from here (or, for a curated one, from `CURATED_PAGE`) only,
  * never from a URL that arrived in data. */
@@ -76,9 +76,16 @@ export function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record
 /** Where a user reports a note that looks wrong: the registry's public issues. */
 export const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
 
+/** Where to report the notes of a list: this repository's issues when every one comes from a curated finding, which
+ * the registry does not list; else `REPORT_URL`. */
+export function reportUrl(findings: Pick<Finding, 'curated'>[]): string {
+  return findings.length > 0 && findings.every((f) => f.curated) ? 'https://github.com/CPerezz/pq-readiness/issues' : REPORT_URL;
+}
+
 /**
  * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
- * date and the review, never the registry's severity, which rates the contract for its team, not the user.
+ * date and the review, never the registry's severity, which rates the contract for its team, not the user. A curated
+ * finding says who keeps it.
  */
 export function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<string, Finding>): string {
   const cards = [a.finding, ...(a.also ?? [])].map((id) => findings[id]).filter((f): f is Finding => !!f);
@@ -92,7 +99,8 @@ export function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<
   const made = ai ? 'written with AI assistance' : 'written by the registry';
   const review =
     unreviewed === 0 ? (aiOnly ? 'checked by a second AI-assisted pass' : 'reviewed') : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
-  return `${state}, ${made}, ${review}.`;
+  const kept = cards.every((f) => f.curated) ? ', kept by pq-readiness' : '';
+  return `${state}, ${made}, ${review}${kept}.`;
 }
 
 export interface Storage {

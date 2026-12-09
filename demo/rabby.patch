@@ -303,15 +303,15 @@ index 0000000..86aba58
 +export default new PQReadinessService();
 diff --git a/src/background/service/pqReadiness/sdk/index.d.ts b/src/background/service/pqReadiness/sdk/index.d.ts
 new file mode 100644
-index 0000000..8a47790
+index 0000000..93ac5d2
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/index.d.ts
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,126 @@
 +import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable } from './types.js';
 +export * from './types.js';
 +export { addressArgs, decide, type Snapshot } from './lookup.js';
 +/** Shown under every list of alerts. Fixed here, not in data. */
-+export declare const FOOTER = "This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.";
++export declare const FOOTER = "This is a read-only note built from public post-quantum findings. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.";
 +/** The registry's public site. A wallet links findings from here (or, for a curated one, from `CURATED_PAGE`) only,
 + * never from a URL that arrived in data. */
 +export declare const REGISTRY_ORIGIN = "https://ethereum.github.io/pq-chain-analysis/";
@@ -325,9 +325,13 @@ index 0000000..8a47790
 +export declare function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record<string, Finding>, labels?: Record<string, string>): string;
 +/** Where a user reports a note that looks wrong: the registry's public issues. */
 +export declare const REPORT_URL = "https://github.com/ethereum/pq-chain-analysis/issues";
++/** Where to report the notes of a list: this repository's issues when every one comes from a curated finding, which
++ * the registry does not list; else `REPORT_URL`. */
++export declare function reportUrl(findings: Pick<Finding, 'curated'>[]): string;
 +/**
 + * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
-+ * date and the review, never the registry's severity, which rates the contract for its team, not the user.
++ * date and the review, never the registry's severity, which rates the contract for its team, not the user. A curated
++ * finding says who keeps it.
 + */
 +export declare function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<string, Finding>): string;
 +export interface Storage {
@@ -431,10 +435,10 @@ index 0000000..8a47790
 +export declare function createClient(o: ClientOptions): Client;
 diff --git a/src/background/service/pqReadiness/sdk/index.js b/src/background/service/pqReadiness/sdk/index.js
 new file mode 100644
-index 0000000..f390bb6
+index 0000000..22fb4e9
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/index.js
-@@ -0,0 +1,491 @@
+@@ -0,0 +1,498 @@
 +/**
 + * PQ readiness for wallets: what the post-quantum findings registry says about an account, a transaction, a
 + * signature request, or an account about to turn its ECDSA key off.
@@ -452,7 +456,7 @@ index 0000000..f390bb6
 +export * from './types.js';
 +export { addressArgs, decide } from './lookup.js';
 +/** Shown under every list of alerts. Fixed here, not in data. */
-+export const FOOTER = 'This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
++export const FOOTER = 'This is a read-only note built from public post-quantum findings. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
 +/** The registry's public site. A wallet links findings from here (or, for a curated one, from `CURATED_PAGE`) only,
 + * never from a URL that arrived in data. */
 +export const REGISTRY_ORIGIN = 'https://ethereum.github.io/pq-chain-analysis/';
@@ -506,9 +510,15 @@ index 0000000..f390bb6
 +}
 +/** Where a user reports a note that looks wrong: the registry's public issues. */
 +export const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
++/** Where to report the notes of a list: this repository's issues when every one comes from a curated finding, which
++ * the registry does not list; else `REPORT_URL`. */
++export function reportUrl(findings) {
++    return findings.length > 0 && findings.every((f) => f.curated) ? 'https://github.com/CPerezz/pq-readiness/issues' : REPORT_URL;
++}
 +/**
 + * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
-+ * date and the review, never the registry's severity, which rates the contract for its team, not the user.
++ * date and the review, never the registry's severity, which rates the contract for its team, not the user. A curated
++ * finding says who keeps it.
 + */
 +export function provenance(a, findings) {
 +    const cards = [a.finding, ...(a.also ?? [])].map((id) => findings[id]).filter((f) => !!f);
@@ -522,7 +532,8 @@ index 0000000..f390bb6
 +    const state = dates.length ? `State of ${dates[dates.length - 1]}` : 'State date unknown';
 +    const made = ai ? 'written with AI assistance' : 'written by the registry';
 +    const review = unreviewed === 0 ? (aiOnly ? 'checked by a second AI-assisted pass' : 'reviewed') : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
-+    return `${state}, ${made}, ${review}.`;
++    const kept = cards.every((f) => f.curated) ? ', kept by pq-readiness' : '';
++    return `${state}, ${made}, ${review}${kept}.`;
 +}
 +const LEVELS = ['critical', 'warning', 'info'];
 +const WHENS = ['now', 'before-key-off', 'before-fork', 'long-term'];
@@ -1413,10 +1424,10 @@ index 0000000..9c385bc
 +export {};
 diff --git a/src/ui/component/PQReadiness/index.tsx b/src/ui/component/PQReadiness/index.tsx
 new file mode 100644
-index 0000000..50c92be
+index 0000000..dd55e56
 --- /dev/null
 +++ b/src/ui/component/PQReadiness/index.tsx
-@@ -0,0 +1,1142 @@
+@@ -0,0 +1,1147 @@
 +// Quantum readiness notes in Rabby's UI: a strip on the dashboard, a row on signing screens, a drawer with the
 +// details, and a note on the EIP-7702 screen. Advisory only: nothing here gates a signature, and a failure here
 +// renders nothing rather than touching Rabby's own screens.
@@ -1433,6 +1444,7 @@ index 0000000..50c92be
 +  learnMoreUrl,
 +  provenance,
 +  REPORT_URL,
++  reportUrl,
 +  whyText,
 +} from '../../../background/service/pqReadiness/sdk';
 +import type {
@@ -2181,20 +2193,24 @@ index 0000000..50c92be
 +  </>
 +);
 +
-+const Footer = () => (
-+  <div className="text-[11px] leading-[15px] text-r-neutral-foot mt-[8px]">
-+    {FOOTER} Ethereum mainnet only. A note looks wrong?{' '}
-+    <a
-+      className="text-r-blue-default"
-+      href={REPORT_URL}
-+      target="_blank"
-+      rel="noopener noreferrer"
-+    >
-+      Tell the registry
-+    </a>
-+    .
-+  </div>
-+);
++// Reports go to the registry, or to pq-readiness when every note shown comes from a finding it keeps itself.
++const Footer = ({ report }: { report?: Report }) => {
++  const url = reportUrl(Object.values(report?.findings ?? {}));
++  return (
++    <div className="text-[11px] leading-[15px] text-r-neutral-foot mt-[8px]">
++      {FOOTER} Ethereum mainnet only. A note looks wrong?{' '}
++      <a
++        className="text-r-blue-default"
++        href={url}
++        target="_blank"
++        rel="noopener noreferrer"
++      >
++        {url === REPORT_URL ? 'Tell the registry' : 'Tell pq-readiness'}
++      </a>
++      .
++    </div>
++  );
++};
 +
 +const PQAlertDrawerInner = ({
 +  visible,
@@ -2307,7 +2323,7 @@ index 0000000..50c92be
 +          </button>
 +        </>
 +      )}
-+      <Footer />
++      <Footer report={showMigration ? m : r} />
 +    </Popup>
 +  );
 +};
