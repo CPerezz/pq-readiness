@@ -1,3 +1,12 @@
+diff --git a/.eslintignore b/.eslintignore
+index b6ef038..2504970 100644
+--- a/.eslintignore
++++ b/.eslintignore
+@@ -5,3 +5,4 @@ dist-mv2/*
+ _raw/*
+ webpack.config.js
+ jest.config.js
++src/background/service/pqReadiness/sdk/*
 diff --git a/src/background/controller/wallet.ts b/src/background/controller/wallet.ts
 index a5ec0d6..58aba23 100644
 --- a/src/background/controller/wallet.ts
@@ -78,33 +87,44 @@ index 88c01ef..f2d6939 100644
  export { default as feedbackService } from './feedback';
 diff --git a/src/background/service/pqReadiness/index.ts b/src/background/service/pqReadiness/index.ts
 new file mode 100644
-index 0000000..d90e22d
+index 0000000..86aba58
 --- /dev/null
 +++ b/src/background/service/pqReadiness/index.ts
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,210 @@
 +// Quantum readiness notes from the public post-quantum findings registry (ethereum/pq-chain-analysis).
 +// A separate, advisory lane: it never gates signing, never throws, and on mainnet only. The registry's signed
 +// snapshot is kept in extension storage and every lookup runs here, so no address leaves the wallet.
 +import browser from 'webextension-polyfill';
 +import { ed25519 } from '@noble/curves/ed25519';
 +import { hexToBytes } from '@noble/hashes/utils';
-+import { keccak256, type Hex } from 'viem';
++import { keccak256 } from 'viem';
++import type { Hex } from 'viem';
 +import { createPersistStore } from 'background/utils';
 +import openapiService from '../openapi';
-+import { createClient, resolve, type Account, type Result, type Storage } from './sdk';
++import { createClient, resolve } from './sdk';
++import type { Account, Result, Storage } from './sdk';
 +
-+// Demo endpoint and key: a local `pqready serve` and the key its datasets are signed with.
++// Demo endpoint and key: a local `pqready serve`, and the public half of the repository's test key
++// (`spec/test-signing.pub`), which anyone can sign with. A real build pins the publisher's key and its host.
 +export const PQ_READINESS_BASE = 'http://127.0.0.1:8787';
-+export const PQ_READINESS_PUBLIC_KEYS = ['35cae10fc0bd66fd07bb9bb95f94719f38b171e643787bf4706e2a7846559186'];
++export const PQ_READINESS_PUBLIC_KEYS = [
++  '13bbf7d231b4a27114e87a88f1affab71dead626c47e9666ef1eb8eb3630d57d',
++];
 +
 +const MAINNET = 'eth';
 +const ACCOUNT_TTL = 5 * 60_000;
 +const HOLDINGS_TTL = 10 * 60_000;
 +
-+export type EthRpc = (data: { method: string; params: unknown[] }) => Promise<unknown>;
++export type EthRpc = (data: {
++  method: string;
++  params: unknown[];
++}) => Promise<unknown>;
 +
 +/** A result with the wallet's own token symbols, and whether the account's tokens could not be read. */
-+export type Labelled = Result & { labels?: Record<string, string>; holdingsUnchecked?: boolean };
++export type Labelled = Result & {
++  labels?: Record<string, string>;
++  holdingsUnchecked?: boolean;
++};
 +
 +interface PQReadinessStore {
 +  /** "<account> <alert id>" -> the rev the user acknowledged */
@@ -137,7 +157,10 @@ index 0000000..d90e22d
 +
 +  private accounts = new Map<string, { at: number; account: Account }>();
 +
-+  private holdingsCache = new Map<string, { at: number; tokens: string[]; labels: Record<string, string> }>();
++  private holdingsCache = new Map<
++    string,
++    { at: number; tokens: string[]; labels: Record<string, string> }
++  >();
 +
 +  init = async () => {
 +    this.store =
@@ -152,9 +175,15 @@ index 0000000..d90e22d
 +    const key = address.toLowerCase();
 +    const hit = this.accounts.get(key);
 +    if (hit && Date.now() - hit.at < ACCOUNT_TTL) return hit.account;
-+    const account = await resolve({ request: ({ method, params }) => rpc({ method, params: params ?? [] }) }, key, {
-+      keccak256: (code) => keccak256(code as Hex),
-+    });
++    const account = await resolve(
++      {
++        request: ({ method, params }) => rpc({ method, params: params ?? [] }),
++      },
++      key,
++      {
++        keccak256: (code) => keccak256(code as Hex),
++      }
++    );
 +    if (account.state !== 'unknown') {
 +      this.accounts.set(key, { at: Date.now(), account });
 +    }
@@ -163,7 +192,11 @@ index 0000000..d90e22d
 +
 +  /** Mainnet tokens the account holds, from Rabby's own portfolio API, with their symbols; `undefined` when it
 +   * cannot answer. */
-+  private holdings = async (address: string): Promise<{ tokens: string[]; labels: Record<string, string> } | undefined> => {
++  private holdings = async (
++    address: string
++  ): Promise<
++    { tokens: string[]; labels: Record<string, string> } | undefined
++  > => {
 +    const key = address.toLowerCase();
 +    const hit = this.holdingsCache.get(key);
 +    if (hit && Date.now() - hit.at < HOLDINGS_TTL) return hit;
@@ -171,12 +204,24 @@ index 0000000..d90e22d
 +      const list = await openapiService.listToken(key, MAINNET, false);
 +      // The largest positions first, scam-flagged tokens out: a wallet like vitalik.eth holds hundreds of airdrops.
 +      const kept = list
-+        .filter((t) => t.amount > 0 && !t.is_scam && /^0x[0-9a-fA-F]{40}$/.test(t.id))
-+        .sort((a, b) => b.amount * (b.price || 0) - a.amount * (a.price || 0) || Number(!!b.is_core) - Number(!!a.is_core))
++        .filter(
++          (t) => t.amount > 0 && !t.is_scam && /^0x[0-9a-fA-F]{40}$/.test(t.id)
++        )
++        .sort(
++          (a, b) =>
++            b.amount * (b.price || 0) - a.amount * (a.price || 0) ||
++            Number(!!b.is_core) - Number(!!a.is_core)
++        )
 +        .slice(0, 150);
 +      const labels: Record<string, string> = {};
-+      for (const t of kept) labels[t.id.toLowerCase()] = t.display_symbol || t.optimized_symbol || t.symbol;
-+      const entry = { at: Date.now(), tokens: kept.map((t) => t.id.toLowerCase()), labels };
++      for (const t of kept)
++        labels[t.id.toLowerCase()] =
++          t.display_symbol || t.optimized_symbol || t.symbol;
++      const entry = {
++        at: Date.now(),
++        tokens: kept.map((t) => t.id.toLowerCase()),
++        labels,
++      };
 +      this.holdingsCache.set(key, entry);
 +      return entry;
 +    } catch {
@@ -186,33 +231,61 @@ index 0000000..d90e22d
 +
 +  /** The account's notes, with the wallet's own token symbols for the UI to name holdings. */
 +  checkAccount = async (address: string, rpc: EthRpc): Promise<Labelled> => {
-+    const [account, h] = await Promise.all([this.account(address, rpc), this.holdings(address)]);
-+    return { ...(await this.client.checkAccount(account, { holdings: h?.tokens })), labels: h?.labels, holdingsUnchecked: !h };
++    const [account, h] = await Promise.all([
++      this.account(address, rpc),
++      this.holdings(address),
++    ]);
++    return {
++      ...(await this.client.checkAccount(account, { holdings: h?.tokens })),
++      labels: h?.labels,
++      holdingsUnchecked: !h,
++    };
 +  };
 +
 +  checkTransaction = async (
-+    tx: { from: string; to?: string; data?: string; authorizationList?: { address: string }[] },
++    tx: {
++      from: string;
++      to?: string;
++      data?: string;
++      authorizationList?: { address: string }[];
++    },
 +    rpc: EthRpc
 +  ): Promise<Result> => {
 +    const account = await this.account(tx.from, rpc);
 +    return this.client.checkTransaction(account, {
 +      to: tx.to || undefined,
 +      data: tx.data || undefined,
-+      authorization_list: (tx.authorizationList || []).map((a) => ({ address: a.address })),
++      authorization_list: (tx.authorizationList || []).map((a) => ({
++        address: a.address,
++      })),
 +    });
 +  };
 +
-+  checkTypedData = async (from: string, typedData: unknown, rpc: EthRpc): Promise<Result> =>
++  checkTypedData = async (
++    from: string,
++    typedData: unknown,
++    rpc: EthRpc
++  ): Promise<Result> =>
 +    this.client.checkTypedData(await this.account(from, rpc), typedData);
 +
 +  checkMigration = async (address: string, rpc: EthRpc): Promise<Labelled> => {
-+    const [account, h] = await Promise.all([this.account(address, rpc), this.holdings(address)]);
-+    return { ...(await this.client.checkMigration(account, { holdings: h?.tokens })), labels: h?.labels, holdingsUnchecked: !h };
++    const [account, h] = await Promise.all([
++      this.account(address, rpc),
++      this.holdings(address),
++    ]);
++    return {
++      ...(await this.client.checkMigration(account, { holdings: h?.tokens })),
++      labels: h?.labels,
++      holdingsUnchecked: !h,
++    };
 +  };
 +
 +  /** Dismissals are per account: "Got it" on one account leaves the same note on another. */
 +  dismiss = (address: string, id: string, rev: string) => {
-+    this.store.dismissed = { ...this.store.dismissed, [`${address.toLowerCase()} ${id}`]: rev };
++    this.store.dismissed = {
++      ...this.store.dismissed,
++      [`${address.toLowerCase()} ${id}`]: rev,
++    };
 +  };
 +
 +  getDismissed = (address: string) => {
@@ -228,12 +301,137 @@ index 0000000..d90e22d
 +}
 +
 +export default new PQReadinessService();
-diff --git a/src/background/service/pqReadiness/sdk/index.ts b/src/background/service/pqReadiness/sdk/index.ts
+diff --git a/src/background/service/pqReadiness/sdk/index.d.ts b/src/background/service/pqReadiness/sdk/index.d.ts
 new file mode 100644
-index 0000000..f3894ed
+index 0000000..ea781d8
 --- /dev/null
-+++ b/src/background/service/pqReadiness/sdk/index.ts
-@@ -0,0 +1,558 @@
++++ b/src/background/service/pqReadiness/sdk/index.d.ts
+@@ -0,0 +1,119 @@
++import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable } from './types.js';
++export * from './types.js';
++export { addressArgs, decide, type Snapshot } from './lookup.js';
++/** Shown under every list of alerts. Fixed here, not in data. */
++export declare const FOOTER = "This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.";
++/** The registry's public site. A wallet links findings from here only, never from a URL that arrived in data. */
++export declare const REGISTRY_ORIGIN = "https://ethereum.github.io/pq-chain-analysis/";
++export declare function learnMoreUrl(f: Pick<Finding, 'address'>, origin?: string): string;
++/**
++ * Why this user sees the alert, from its relation, in one sentence a wallet can show under it. `labels` maps
++ * addresses to the wallet's own names (token symbols).
++ */
++export declare function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record<string, Finding>, labels?: Record<string, string>): string;
++/** Where a user reports a note that looks wrong: the registry's public issues. */
++export declare const REPORT_URL = "https://github.com/ethereum/pq-chain-analysis/issues";
++/**
++ * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
++ * date and the review, never the registry's severity, which rates the contract for its team, not the user.
++ */
++export declare function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<string, Finding>): string;
++export interface Storage {
++    get(key: string): Promise<string | null | undefined>;
++    set(key: string, value: string): Promise<void>;
++}
++export interface Manifest {
++    schema: number;
++    version: string;
++    serial: number;
++    built_at: string;
++    expires_at: string;
++    chain_id: number;
++    registry_commit: string;
++    layout: string;
++    snapshot: {
++        path: string;
++        sha256: string;
++        bytes: number;
++    };
++    changes: Record<string, {
++        status: string;
++    }>;
++}
++export interface ClientOptions {
++    /** Serves `/v1/manifest.signed.json`, `/v1/data/<snapshot>` and (API mode) `/v1/check`. */
++    base: string;
++    mode?: 'snapshot' | 'api';
++    /** Ed25519 public keys (hex), any of which may sign the manifest: the current one and its successor. */
++    publicKeys?: string[];
++    /** Accept an unsigned dataset (development only). */
++    allowUnsigned?: boolean;
++    storage?: Storage;
++    fetch?: typeof fetch;
++    /** Upper bound of one call. Default 1500 ms. */
++    timeoutMs?: number;
++    /** How often the snapshot is refreshed in the background. Default a day. */
++    refreshMs?: number;
++    /** The wallet's cap: no alert above this level. */
++    maxLevel?: Level;
++    /** Only alerts for these surfaces. */
++    surfaces?: Surface[];
++    /** Overrides for runtimes without WebCrypto Ed25519 or SHA-256. */
++    verify?: (publicKeyHex: string, message: Uint8Array, signatureHex: string) => Promise<boolean>;
++    sha256?: (bytes: Uint8Array) => Promise<string>;
++    now?: () => number;
++}
++export interface Client {
++    check(req: CheckRequest): Promise<Result>;
++    checkAccount(account: Account, o?: Extra): Promise<Result>;
++    checkAccounts(accounts: Account[], o?: Extra): Promise<Result[]>;
++    checkTransaction(account: Account, tx: Tx, o?: Extra): Promise<Result>;
++    checkTypedData(account: Account, typedData: unknown, o?: Extra): Promise<Result>;
++    /** The wallet's own "turn the key off" flow. `destination`: the logic the account will run, when it changes;
++     * pass what `resolve` read for it, so a copy or a proxy of that logic is found too. */
++    checkMigration(account: Account, o?: Extra & {
++        destination?: string | Account;
++    }): Promise<Result>;
++    refresh(): Promise<void>;
++    status(): {
++        version?: string;
++        serial?: number;
++        expires_at?: string;
++        error?: string;
++    };
++}
++export interface Extra {
++    holdings?: string[];
++    approved?: string[];
++    chainId?: number;
++}
++export declare function unavailable(reason: string): Unavailable;
++/** The shape this client relies on, checked on every report that comes from the network. */
++export declare function isReport(r: unknown): r is Report;
++/**
++ * The verifying contract of an EIP-712 request (`eth_signTypedData_v4`) and the spenders and operators it names
++ * (fields `spender` and `operator`, at any depth): only those act for the account. Other addresses (tokens, zones,
++ * receivers) are not looked up.
++ */
++export declare function typedDataRef(typedData: unknown, account?: string): TypedDataRef;
++export interface Provider {
++    request(a: {
++        method: string;
++        params?: unknown[];
++    }): Promise<unknown>;
++}
++export interface ResolveOptions {
++    /** Upper bound of the whole read. Default 3000 ms; past it the state is `unknown`. */
++    timeoutMs?: number;
++    /** Keccak-256 of 0x-hex bytes, as 0x-hex: code hashes are then computed from `eth_getCode`; without it they come
++     * from `eth_getProof`, which some endpoints refuse. */
++    keccak256?: (hex: string) => string;
++}
++/**
++ * The account and the code it runs, as the registry site's own live check reads them: an EIP-7702 or key-off
++ * delegate, EIP-1167 clones, EIP-1967, beacon and zOS proxies, Safe proxies, one inner proxy hop, and the code
++ * hashes of what runs. Code of at most 23 bytes is returned as `code` for the decision to classify. A failed read
++ * of the code gives state `unknown`; a failed proxy read keeps what was read. Nothing throws.
++ */
++export declare function resolve(provider: Provider, address: string, o?: ResolveOptions): Promise<Account>;
++export declare function createClient(o: ClientOptions): Client;
+diff --git a/src/background/service/pqReadiness/sdk/index.js b/src/background/service/pqReadiness/sdk/index.js
+new file mode 100644
+index 0000000..b8cd213
+--- /dev/null
++++ b/src/background/service/pqReadiness/sdk/index.js
+@@ -0,0 +1,487 @@
 +/**
 + * PQ readiness for wallets: what the post-quantum findings registry says about an account, a transaction, a
 + * signature request, or an account about to turn its ECDSA key off.
@@ -247,614 +445,559 @@ index 0000000..f3894ed
 + * and trusts it: nothing in an API answer is signed.
 + * Zero dependencies. No call throws; every call resolves within `timeoutMs` with a report or `unavailable`.
 + */
-+import { BadRequest, decide, type Indicator, type Snapshot } from './lookup';
-+import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
-+
-+export * from './types';
-+export { addressArgs, decide, type Snapshot } from './lookup';
-+
++import { BadRequest, decide } from './lookup.js';
++export * from './types.js';
++export { addressArgs, decide } from './lookup.js';
 +/** Shown under every list of alerts. Fixed here, not in data. */
-+export const FOOTER =
-+  'This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
-+
++export const FOOTER = 'This is a read-only note from the public post-quantum registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction.';
 +/** The registry's public site. A wallet links findings from here only, never from a URL that arrived in data. */
 +export const REGISTRY_ORIGIN = 'https://ethereum.github.io/pq-chain-analysis/';
-+
-+export function learnMoreUrl(f: Pick<Finding, 'address'>, origin: string = REGISTRY_ORIGIN): string {
-+  return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
++export function learnMoreUrl(f, origin = REGISTRY_ORIGIN) {
++    return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
 +}
-+
-+const shortAddress = (a: string) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
-+
++const shortAddress = (a) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 +/**
 + * Why this user sees the alert, from its relation, in one sentence a wallet can show under it. `labels` maps
 + * addresses to the wallet's own names (token symbols).
 + */
-+export function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record<string, Finding>, labels?: Record<string, string>): string {
-+  const f = findings[a.finding];
-+  const r = a.relation;
-+  const hash = /^0x[0-9a-f]{64}$/.test(r.key);
-+  const k = hash ? 'the code of a contract the registry lists' : shortAddress(r.key);
-+  const name = f?.project || shortAddress(f?.address || '');
-+  const label = (x: string) => (labels?.[x.toLowerCase()] ? `${labels[x.toLowerCase()]} (${shortAddress(x)})` : shortAddress(x));
-+  switch (r.context) {
-+    case 'self':
-+      if (r.kind === 'party') {
-+        if (r.role === 'fixer') return `This address can change ${name}.`;
-+        if (r.role === 'recent') return `This address signed the latest signature check on record at ${name}.`;
-+        return `This address is ${r.role === 'member' ? 'a committee member' : r.role === 'owner' ? 'an owner' : 'a signer'} that ${name} trusts.`;
-+      }
-+      return r.kind === 'runs' ? `This account runs ${hash ? k : `the code of ${k}`}.` : 'This address is the contract the registry lists.';
-+    case 'delegate':
-+      return `This account runs, or would run, ${hash ? k : `the logic at ${k}`}.`;
-+    case 'new_delegate':
-+      return `This transaction delegates this account to ${k}.`;
-+    case 'target':
-+      if (r.kind === 'component') return `This transaction calls ${k}, which relies on ${name}'s contract ${shortAddress(f?.address || '')}.`;
-+      return r.via === 'recipient' ? `This transaction sends to ${k}.` : `This transaction calls ${k}.`;
-+    case 'verifying':
-+      return `This signature is for ${k}.`;
-+    case 'approved':
-+      if (r.via === 'message') return `This signature lets ${k} spend for this account.`;
-+      return r.via ? `This transaction approves ${k}.` : `This account approved ${k}.`;
-+    case 'holding':
-+      return `This account holds ${label(r.key)}.`;
-+    default:
-+      return '';
-+  }
++export function whyText(a, findings, labels) {
++    const f = findings[a.finding];
++    const r = a.relation;
++    const hash = /^0x[0-9a-f]{64}$/.test(r.key);
++    const k = hash ? 'the code of a contract the registry lists' : shortAddress(r.key);
++    const name = f?.project || shortAddress(f?.address || '');
++    const label = (x) => (labels?.[x.toLowerCase()] ? `${labels[x.toLowerCase()]} (${shortAddress(x)})` : shortAddress(x));
++    switch (r.context) {
++        case 'self':
++            if (r.kind === 'party') {
++                if (r.role === 'fixer')
++                    return `This address can change ${name}.`;
++                if (r.role === 'recent')
++                    return `This address signed the latest signature check on record at ${name}.`;
++                return `This address is ${r.role === 'member' ? 'a committee member' : r.role === 'owner' ? 'an owner' : 'a signer'} that ${name} trusts.`;
++            }
++            return r.kind === 'runs' ? `This account runs ${hash ? k : `the code of ${k}`}.` : 'This address is the contract the registry lists.';
++        case 'delegate':
++            return `This account runs, or would run, ${hash ? k : `the logic at ${k}`}.`;
++        case 'new_delegate':
++            return `This transaction delegates this account to ${k}.`;
++        case 'target':
++            if (r.kind === 'component')
++                return `This transaction calls ${k}, which relies on ${name}'s contract ${shortAddress(f?.address || '')}.`;
++            return r.via === 'recipient' ? `This transaction sends to ${k}.` : `This transaction calls ${k}.`;
++        case 'verifying':
++            return `This signature is for ${k}.`;
++        case 'approved':
++            if (r.via === 'message')
++                return `This signature lets ${k} spend for this account.`;
++            return r.via ? `This transaction approves ${k}.` : `This account approved ${k}.`;
++        case 'holding':
++            return `This account holds ${label(r.key)}.`;
++        default:
++            return '';
++    }
 +}
-+
 +/** Where a user reports a note that looks wrong: the registry's public issues. */
 +export const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
-+
 +/**
 + * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
 + * date and the review, never the registry's severity, which rates the contract for its team, not the user.
 + */
-+export function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<string, Finding>): string {
-+  const cards = [a.finding, ...(a.also ?? [])].map((id) => findings[id]).filter((f): f is Finding => !!f);
-+  if (!cards.length) return '';
-+  const dates = [...new Set(cards.map((f) => f.as_of).filter(Boolean))].sort();
-+  const unreviewed = cards.filter((f) => !(f.evidence?.reviews > 0)).length;
-+  const ai = cards.some((f) => f.evidence?.by?.includes('ai-assisted'));
-+  // `by` covers who reported and who reviewed: all AI-assisted means the review was too.
-+  const aiOnly = cards.every((f) => f.evidence?.by?.length && f.evidence.by.every((b) => b === 'ai-assisted'));
-+  const state = dates.length ? `State of ${dates[dates.length - 1]}` : 'State date unknown';
-+  const made = ai ? 'written with AI assistance' : 'written by the registry';
-+  const review =
-+    unreviewed === 0 ? (aiOnly ? 'checked by a second AI-assisted pass' : 'reviewed') : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
-+  return `${state}, ${made}, ${review}.`;
++export function provenance(a, findings) {
++    const cards = [a.finding, ...(a.also ?? [])].map((id) => findings[id]).filter((f) => !!f);
++    if (!cards.length)
++        return '';
++    const dates = [...new Set(cards.map((f) => f.as_of).filter(Boolean))].sort();
++    const unreviewed = cards.filter((f) => !(f.evidence?.reviews > 0)).length;
++    const ai = cards.some((f) => f.evidence?.by?.includes('ai-assisted'));
++    // `by` covers who reported and who reviewed: all AI-assisted means the review was too.
++    const aiOnly = cards.every((f) => f.evidence?.by?.length && f.evidence.by.every((b) => b === 'ai-assisted'));
++    const state = dates.length ? `State of ${dates[dates.length - 1]}` : 'State date unknown';
++    const made = ai ? 'written with AI assistance' : 'written by the registry';
++    const review = unreviewed === 0 ? (aiOnly ? 'checked by a second AI-assisted pass' : 'reviewed') : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
++    return `${state}, ${made}, ${review}.`;
 +}
-+
-+export interface Storage {
-+  get(key: string): Promise<string | null | undefined>;
-+  set(key: string, value: string): Promise<void>;
-+}
-+
-+export interface Manifest {
-+  schema: number;
-+  version: string;
-+  serial: number;
-+  built_at: string;
-+  expires_at: string;
-+  chain_id: number;
-+  registry_commit: string;
-+  layout: string;
-+  snapshot: { path: string; sha256: string; bytes: number };
-+  changes: Record<string, { status: string }>;
-+}
-+
-+export interface ClientOptions {
-+  /** Serves `/v1/manifest.signed.json`, `/v1/data/<snapshot>` and (API mode) `/v1/check`. */
-+  base: string;
-+  mode?: 'snapshot' | 'api';
-+  /** Ed25519 public keys (hex), any of which may sign the manifest: the current one and its successor. */
-+  publicKeys?: string[];
-+  /** Accept an unsigned dataset (development only). */
-+  allowUnsigned?: boolean;
-+  storage?: Storage;
-+  fetch?: typeof fetch;
-+  /** Upper bound of one call. Default 1500 ms. */
-+  timeoutMs?: number;
-+  /** How often the snapshot is refreshed in the background. Default a day. */
-+  refreshMs?: number;
-+  /** The wallet's cap: no alert above this level. */
-+  maxLevel?: Level;
-+  /** Only alerts for these surfaces. */
-+  surfaces?: Surface[];
-+  /** Overrides for runtimes without WebCrypto Ed25519 or SHA-256. */
-+  verify?: (publicKeyHex: string, message: Uint8Array, signatureHex: string) => Promise<boolean>;
-+  sha256?: (bytes: Uint8Array) => Promise<string>;
-+  now?: () => number;
-+}
-+
-+export interface Client {
-+  check(req: CheckRequest): Promise<Result>;
-+  checkAccount(account: Account, o?: Extra): Promise<Result>;
-+  checkAccounts(accounts: Account[], o?: Extra): Promise<Result[]>;
-+  checkTransaction(account: Account, tx: Tx, o?: Extra): Promise<Result>;
-+  checkTypedData(account: Account, typedData: unknown, o?: Extra): Promise<Result>;
-+  /** The wallet's own "turn the key off" flow. `destination`: the logic the account will run, when it changes;
-+   * pass what `resolve` read for it, so a copy or a proxy of that logic is found too. */
-+  checkMigration(account: Account, o?: Extra & { destination?: string | Account }): Promise<Result>;
-+  refresh(): Promise<void>;
-+  status(): { version?: string; serial?: number; expires_at?: string; error?: string };
-+}
-+
-+export interface Extra {
-+  holdings?: string[];
-+  approved?: string[];
-+  chainId?: number;
-+}
-+
-+const LEVELS: Level[] = ['critical', 'warning', 'info'];
-+const WHENS: When[] = ['now', 'before-key-off', 'before-fork', 'long-term'];
-+const SURFACES: Surface[] = ['account', 'signing', 'migration'];
++const LEVELS = ['critical', 'warning', 'info'];
++const WHENS = ['now', 'before-key-off', 'before-fork', 'long-term'];
++const SURFACES = ['account', 'signing', 'migration'];
 +const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 +/** The first retry after a failed refresh; each further failure doubles it, up to `refreshMs`. */
-+const RETRY_MS = 300_000;
++const RETRY_MS = 300000;
 +/** Upper bound of one refresh (manifest, snapshot, storage), so a stuck one never blocks the next. */
-+const REFRESH_MS = 90_000;
++const REFRESH_MS = 90000;
 +/** Largest envelope and API answer read; the snapshot's own limit is the size its signed manifest gives. */
 +const ENVELOPE_MAX = 64 * 1024;
 +const REPORT_MAX = 1024 * 1024;
 +/** Longest life a release may claim: a later expiry is refused (a wrong clock at build would freeze clients). */
-+const MAX_LIFE_MS = 30 * 86_400_000;
-+const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-+const unhex = (s: string) => {
-+  const h = s.trim().replace(/^0x/, '');
-+  const out = new Uint8Array(h.length / 2);
-+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(2 * i, 2 * i + 2), 16);
-+  return out;
++const MAX_LIFE_MS = 30 * 86400000;
++const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
++const unhex = (s) => {
++    const h = s.trim().replace(/^0x/, '');
++    const out = new Uint8Array(h.length / 2);
++    for (let i = 0; i < out.length; i++)
++        out[i] = parseInt(h.slice(2 * i, 2 * i + 2), 16);
++    return out;
 +};
-+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-+
-+export function unavailable(reason: string): Unavailable {
-+  return { status: 'unavailable', reason, alerts: [] };
++const message = (e) => (e instanceof Error ? e.message : String(e));
++export function unavailable(reason) {
++    return { status: 'unavailable', reason, alerts: [] };
 +}
-+
-+async function webSha256(bytes: Uint8Array): Promise<string> {
-+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource)));
++async function webSha256(bytes) {
++    return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
 +}
-+
-+async function webVerify(publicKeyHex: string, msg: Uint8Array, signatureHex: string): Promise<boolean> {
-+  const key = await crypto.subtle.importKey('raw', unhex(publicKeyHex) as BufferSource, { name: 'Ed25519' }, false, ['verify']);
-+  return crypto.subtle.verify({ name: 'Ed25519' }, key, unhex(signatureHex) as BufferSource, msg as BufferSource);
++async function webVerify(publicKeyHex, msg, signatureHex) {
++    const key = await crypto.subtle.importKey('raw', unhex(publicKeyHex), { name: 'Ed25519' }, false, ['verify']);
++    return crypto.subtle.verify({ name: 'Ed25519' }, key, unhex(signatureHex), msg);
 +}
-+
 +/** Resolves to `fallback` once `ms` have passed, whatever `p` does. */
-+function within<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
-+  let timer: ReturnType<typeof setTimeout> | undefined;
-+  return Promise.race([p, new Promise<T>((res) => (timer = setTimeout(() => res(fallback), Math.max(0, ms))))]).finally(() => timer !== undefined && clearTimeout(timer));
++function within(p, ms, fallback) {
++    let timer;
++    return Promise.race([p, new Promise((res) => (timer = setTimeout(() => res(fallback), Math.max(0, ms))))]).finally(() => timer !== undefined && clearTimeout(timer));
 +}
-+
 +/** The shape this client relies on, checked on every report that comes from the network. */
-+export function isReport(r: unknown): r is Report {
-+  if (!r || typeof r !== 'object') return false;
-+  const o = r as Record<string, unknown>;
-+  return o.schema === 1 && typeof o.status === 'string' && Array.isArray(o.alerts) && typeof o.findings === 'object';
++export function isReport(r) {
++    if (!r || typeof r !== 'object')
++        return false;
++    const o = r;
++    return o.schema === 1 && typeof o.status === 'string' && Array.isArray(o.alerts) && typeof o.findings === 'object';
 +}
-+
-+function isManifest(m: unknown): m is Manifest {
-+  if (!m || typeof m !== 'object') return false;
-+  const o = m as Record<string, unknown>;
-+  const s = o.snapshot as Record<string, unknown> | undefined;
-+  return o.schema === 1 && o.layout === 'snapshot' && typeof o.serial === 'number' && typeof o.expires_at === 'string' && !!s && typeof s.path === 'string' && typeof s.sha256 === 'string';
++function isManifest(m) {
++    if (!m || typeof m !== 'object')
++        return false;
++    const o = m;
++    const s = o.snapshot;
++    return o.schema === 1 && o.layout === 'snapshot' && typeof o.serial === 'number' && typeof o.expires_at === 'string' && !!s && typeof s.path === 'string' && typeof s.sha256 === 'string';
 +}
-+
 +/**
 + * The verifying contract of an EIP-712 request (`eth_signTypedData_v4`) and the spenders and operators it names
 + * (fields `spender` and `operator`, at any depth): only those act for the account. Other addresses (tokens, zones,
 + * receivers) are not looked up.
 + */
-+export function typedDataRef(typedData: unknown, account?: string): TypedDataRef {
-+  let td: unknown = typedData;
-+  if (typeof td === 'string') {
-+    try {
-+      td = JSON.parse(td);
-+    } catch {
-+      return {};
++export function typedDataRef(typedData, account) {
++    let td = typedData;
++    if (typeof td === 'string') {
++        try {
++            td = JSON.parse(td);
++        }
++        catch {
++            return {};
++        }
 +    }
-+  }
-+  const field = (o: unknown, k: string): unknown => (o && typeof o === 'object' && k in o ? (o as Record<string, unknown>)[k] : undefined);
-+  const out = new Set<string>();
-+  const walk = (v: unknown, depth: number) => {
-+    if (depth > 8 || !v || typeof v !== 'object') return;
-+    if (Array.isArray(v)) return v.slice(0, 64).forEach((x) => walk(x, depth + 1));
-+    for (const [k, x] of Object.entries(v).slice(0, 64)) {
-+      if (/^(spender|operator)$/i.test(k) && typeof x === 'string' && ADDRESS.test(x)) out.add(x.toLowerCase());
-+      else walk(x, depth + 1);
-+    }
-+  };
-+  walk(field(td, 'message'), 0);
-+  const vc = field(field(td, 'domain'), 'verifyingContract');
-+  const verifying = typeof vc === 'string' && ADDRESS.test(vc) ? vc.toLowerCase() : undefined;
-+  if (account) out.delete(account.toLowerCase());
-+  return { verifying_contract: verifying, addresses: [...out].slice(0, 32) };
++    const field = (o, k) => (o && typeof o === 'object' && k in o ? o[k] : undefined);
++    const out = new Set();
++    const walk = (v, depth) => {
++        if (depth > 8 || !v || typeof v !== 'object')
++            return;
++        if (Array.isArray(v))
++            return v.slice(0, 64).forEach((x) => walk(x, depth + 1));
++        for (const [k, x] of Object.entries(v).slice(0, 64)) {
++            if (/^(spender|operator)$/i.test(k) && typeof x === 'string' && ADDRESS.test(x))
++                out.add(x.toLowerCase());
++            else
++                walk(x, depth + 1);
++        }
++    };
++    walk(field(td, 'message'), 0);
++    const vc = field(field(td, 'domain'), 'verifyingContract');
++    const verifying = typeof vc === 'string' && ADDRESS.test(vc) ? vc.toLowerCase() : undefined;
++    if (account)
++        out.delete(account.toLowerCase());
++    return { verifying_contract: verifying, addresses: [...out].slice(0, 32) };
 +}
-+
-+// ---------------- reading an account through the wallet's own RPC ----------------
-+
-+export interface Provider {
-+  request(a: { method: string; params?: unknown[] }): Promise<unknown>;
-+}
-+
-+export interface ResolveOptions {
-+  /** Upper bound of the whole read. Default 3000 ms; past it the state is `unknown`. */
-+  timeoutMs?: number;
-+  /** Keccak-256 of 0x-hex bytes, as 0x-hex: code hashes are then computed from `eth_getCode`; without it they come
-+   * from `eth_getProof`, which some endpoints refuse. */
-+  keccak256?: (hex: string) => string;
-+}
-+
 +const SLOT_IMPL = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 +const SLOT_BEACON = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
 +const SLOT_ZOS = '0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036a5a723fd8ee048ed3f8c3';
 +/** Short code whose 20 bytes after the 3-byte prefix name a delegate. Which state such code means is read from the
 + * snapshot's own indicator table when the report is decided, so a new indicator is a data update. */
 +const DELEGATING = ['0xef0100', '0xef0101'];
-+
-+const slotAddress = (v: unknown) => {
-+  const s = typeof v === 'string' ? v.toLowerCase() : '';
-+  return /^0x0{24}[0-9a-f]{40}$/.test(s) && !/^0x0+$/.test(s) ? '0x' + s.slice(26) : undefined;
++const slotAddress = (v) => {
++    const s = typeof v === 'string' ? v.toLowerCase() : '';
++    return /^0x0{24}[0-9a-f]{40}$/.test(s) && !/^0x0+$/.test(s) ? '0x' + s.slice(26) : undefined;
 +};
-+
 +/**
 + * The account and the code it runs, as the registry site's own live check reads them: an EIP-7702 or key-off
 + * delegate, EIP-1167 clones, EIP-1967, beacon and zOS proxies, Safe proxies, one inner proxy hop, and the code
 + * hashes of what runs. Code of at most 23 bytes is returned as `code` for the decision to classify. A failed read
 + * of the code gives state `unknown`; a failed proxy read keeps what was read. Nothing throws.
 + */
-+export async function resolve(provider: Provider, address: string, o: ResolveOptions = {}): Promise<Account> {
-+  const a = address.toLowerCase();
-+  const read = async (): Promise<Account> => {
-+    const rpc = (method: string, params: unknown[]) => provider.request({ method, params });
-+    const getCode = async (x: string) => String(await rpc('eth_getCode', [x, 'latest'])).toLowerCase();
-+    const code = await getCode(a);
-+    if (!/^0x([0-9a-f]{2})*$/.test(code)) return { address: a, state: 'unknown' };
-+    const size = (code.length - 2) / 2;
-+    if (size === 0) return { address: a, state: 'eoa' };
-+    const account: Account = { address: a };
-+    const running: string[] = [];
-+    // Only a delegate or a clone's target is followed one hop further (a proxy behind it), as the site does.
-+    let hop = false;
-+    if (size <= 23) {
-+      account.code = code;
-+      if (size === 23 && DELEGATING.some((p) => code.startsWith(p))) {
-+        account.delegate = '0x' + code.slice(8, 48);
-+        running.push(account.delegate);
-+        hop = true;
-+      }
-+    } else {
-+      account.state = 'contract';
-+      if (code.startsWith('0x363d3d373d3d3d363d73')) {
-+        running.push('0x' + code.slice(22, 62));
-+        hop = true;
-+      } else {
-+        const slot = (s: string) => rpc('eth_getStorageAt', [a, s, 'latest']).catch(() => undefined);
-+        const [impl, beacon, zos, slot0] = await Promise.all([slot(SLOT_IMPL), slot(SLOT_BEACON), slot(SLOT_ZOS), slot('0x0')]);
-+        const b = slotAddress(beacon);
-+        const target =
-+          slotAddress(impl) ??
-+          (b ? slotAddress(await rpc('eth_call', [{ to: b, data: '0x5c60da1b' }, 'latest']).catch(() => undefined)) : undefined) ??
-+          slotAddress(zos) ??
-+          (size < 1500 && code.includes('a619486e') ? slotAddress(slot0) : undefined);
-+        if (target) running.push(target);
-+      }
-+    }
-+    if (hop) {
-+      const inner = slotAddress(await rpc('eth_getStorageAt', [running[0], SLOT_IMPL, 'latest']).catch(() => undefined));
-+      if (inner && !running.includes(inner)) running.push(inner);
-+    }
-+    const others = running.filter((r) => r !== account.delegate);
-+    if (others.length) account.running = others;
-+    const hashed = [...(account.state === 'contract' ? [a] : []), ...running];
-+    const hashOf = async (x: string): Promise<unknown> => {
-+      if (o.keccak256) return o.keccak256(x === a ? code : await getCode(x));
-+      const p = await rpc('eth_getProof', [x, [], 'latest']);
-+      return p && typeof p === 'object' ? (p as Record<string, unknown>).codeHash : undefined;
++export async function resolve(provider, address, o = {}) {
++    const a = address.toLowerCase();
++    const read = async () => {
++        const rpc = (method, params) => provider.request({ method, params });
++        const getCode = async (x) => String(await rpc('eth_getCode', [x, 'latest'])).toLowerCase();
++        const code = await getCode(a);
++        if (!/^0x([0-9a-f]{2})*$/.test(code))
++            return { address: a, state: 'unknown' };
++        const size = (code.length - 2) / 2;
++        if (size === 0)
++            return { address: a, state: 'eoa' };
++        const account = { address: a };
++        const running = [];
++        // Only a delegate or a clone's target is followed one hop further (a proxy behind it), as the site does.
++        let hop = false;
++        if (size <= 23) {
++            account.code = code;
++            if (size === 23 && DELEGATING.some((p) => code.startsWith(p))) {
++                account.delegate = '0x' + code.slice(8, 48);
++                running.push(account.delegate);
++                hop = true;
++            }
++        }
++        else {
++            account.state = 'contract';
++            if (code.startsWith('0x363d3d373d3d3d363d73')) {
++                running.push('0x' + code.slice(22, 62));
++                hop = true;
++            }
++            else {
++                const slot = (s) => rpc('eth_getStorageAt', [a, s, 'latest']).catch(() => undefined);
++                const [impl, beacon, zos, slot0] = await Promise.all([slot(SLOT_IMPL), slot(SLOT_BEACON), slot(SLOT_ZOS), slot('0x0')]);
++                const b = slotAddress(beacon);
++                const target = slotAddress(impl) ??
++                    (b ? slotAddress(await rpc('eth_call', [{ to: b, data: '0x5c60da1b' }, 'latest']).catch(() => undefined)) : undefined) ??
++                    slotAddress(zos) ??
++                    (size < 1500 && code.includes('a619486e') ? slotAddress(slot0) : undefined);
++                if (target)
++                    running.push(target);
++            }
++        }
++        if (hop) {
++            const inner = slotAddress(await rpc('eth_getStorageAt', [running[0], SLOT_IMPL, 'latest']).catch(() => undefined));
++            if (inner && !running.includes(inner))
++                running.push(inner);
++        }
++        const others = running.filter((r) => r !== account.delegate);
++        if (others.length)
++            account.running = others;
++        const hashed = [...(account.state === 'contract' ? [a] : []), ...running];
++        const hashOf = async (x) => {
++            if (o.keccak256)
++                return o.keccak256(x === a ? code : await getCode(x));
++            const p = await rpc('eth_getProof', [x, [], 'latest']);
++            return p && typeof p === 'object' ? p.codeHash : undefined;
++        };
++        const hashes = (await Promise.all(hashed.map((x) => hashOf(x).catch(() => undefined))))
++            .filter((h) => typeof h === 'string' && /^0x[0-9a-fA-F]{64}$/.test(h))
++            .map((h) => h.toLowerCase());
++        if (hashes.length)
++            account.code_hashes = [...new Set(hashes)];
++        return account;
 +    };
-+    const hashes = (await Promise.all(hashed.map((x) => hashOf(x).catch(() => undefined))))
-+      .filter((h): h is string => typeof h === 'string' && /^0x[0-9a-fA-F]{64}$/.test(h))
-+      .map((h) => h.toLowerCase());
-+    if (hashes.length) account.code_hashes = [...new Set(hashes)];
-+    return account;
-+  };
-+  return within(read().catch((): Account => ({ address: a, state: 'unknown' })), o.timeoutMs ?? 3000, { address: a, state: 'unknown' });
++    return within(read().catch(() => ({ address: a, state: 'unknown' })), o.timeoutMs ?? 3000, { address: a, state: 'unknown' });
 +}
-+
 +// ---------------- the client ----------------
-+
 +class HttpError extends Error {
-+  constructor(msg: string, readonly status: number) {
-+    super(msg);
-+  }
++    constructor(msg, status) {
++        super(msg);
++        this.status = status;
++    }
 +}
-+
 +/**
 + * The body of `url` as text, within `ms` from the request to its last byte and at most `max` bytes: a host that
 + * stalls or sends without end costs a bounded wait and bounded memory. AbortController rather than
 + * AbortSignal.timeout, which some runtimes (React Native) lack.
 + */
-+async function getText(f: typeof fetch, url: string, ms: number, max: number, init?: RequestInit): Promise<string> {
-+  const ctl = new AbortController();
-+  const timedOut = new Promise<never>((_, reject) => ctl.signal.addEventListener('abort', () => reject(new Error(`${url}: timed out`))));
-+  timedOut.catch(() => {});
-+  const timer = setTimeout(() => ctl.abort(), Math.max(1, ms));
-+  try {
-+    const r = await Promise.race([f(url, { ...init, signal: ctl.signal }), timedOut]);
-+    if (!r.ok) throw new HttpError(`${url}: ${r.status}`, r.status);
-+    if (Number(r.headers.get('content-length')) > max) throw new Error(`${url}: more than ${max} bytes`);
-+    if (!r.body) {
-+      const t = await Promise.race([r.text(), timedOut]);
-+      if (t.length > max) throw new Error(`${url}: more than ${max} bytes`);
-+      return t;
-+    }
-+    const reader = r.body.getReader();
-+    const chunks: Uint8Array[] = [];
-+    let n = 0;
++async function getText(f, url, ms, max, init) {
++    const ctl = new AbortController();
++    const timedOut = new Promise((_, reject) => ctl.signal.addEventListener('abort', () => reject(new Error(`${url}: timed out`))));
++    timedOut.catch(() => { });
++    const timer = setTimeout(() => ctl.abort(), Math.max(1, ms));
 +    try {
-+      for (;;) {
-+        const { done, value } = await Promise.race([reader.read(), timedOut]);
-+        if (done) break;
-+        n += value.byteLength;
-+        if (n > max) throw new Error(`${url}: more than ${max} bytes`);
-+        chunks.push(value);
-+      }
-+    } catch (e) {
-+      reader.cancel().catch(() => {});
-+      throw e;
++        const r = await Promise.race([f(url, { ...init, signal: ctl.signal }), timedOut]);
++        if (!r.ok)
++            throw new HttpError(`${url}: ${r.status}`, r.status);
++        if (Number(r.headers.get('content-length')) > max)
++            throw new Error(`${url}: more than ${max} bytes`);
++        if (!r.body) {
++            const t = await Promise.race([r.text(), timedOut]);
++            if (t.length > max)
++                throw new Error(`${url}: more than ${max} bytes`);
++            return t;
++        }
++        const reader = r.body.getReader();
++        const chunks = [];
++        let n = 0;
++        try {
++            for (;;) {
++                const { done, value } = await Promise.race([reader.read(), timedOut]);
++                if (done)
++                    break;
++                n += value.byteLength;
++                if (n > max)
++                    throw new Error(`${url}: more than ${max} bytes`);
++                chunks.push(value);
++            }
++        }
++        catch (e) {
++            reader.cancel().catch(() => { });
++            throw e;
++        }
++        const all = new Uint8Array(n);
++        let at = 0;
++        for (const c of chunks) {
++            all.set(c, at);
++            at += c.byteLength;
++        }
++        return new TextDecoder().decode(all);
 +    }
-+    const all = new Uint8Array(n);
-+    let at = 0;
-+    for (const c of chunks) {
-+      all.set(c, at);
-+      at += c.byteLength;
++    finally {
++        clearTimeout(timer);
 +    }
-+    return new TextDecoder().decode(all);
-+  } finally {
-+    clearTimeout(timer);
-+  }
 +}
-+
-+const join = (base: string, path: string) => base.replace(/\/+$/, '') + path;
-+
-+interface Loaded {
-+  manifest: Manifest;
-+  snapshot: Snapshot;
-+  checkedAt: number;
++const join = (base, path) => base.replace(/\/+$/, '') + path;
++export function createClient(o) {
++    const f = o.fetch ?? fetch.bind(globalThis);
++    const timeoutMs = o.timeoutMs ?? 1500;
++    const refreshMs = o.refreshMs ?? 86400000;
++    const now = o.now ?? Date.now;
++    const sha256 = o.sha256 ?? webSha256;
++    const verify = o.verify ?? webVerify;
++    const keys = o.publicKeys ?? [];
++    const textSha = async (t) => sha256(new TextEncoder().encode(t));
++    let loaded;
++    let restoring;
++    let refreshing;
++    let lastError;
++    let failures = 0;
++    let retryAt = 0;
++    /** Accepts an envelope (`{ manifest, sigs: [{ key, sig }] }`) only when a pinned key signed it (unless allowed
++     * otherwise), its manifest not older than one seen and not expired. */
++    async function accept(envelopeText, seenSerial) {
++        const env = JSON.parse(envelopeText);
++        const text = env && typeof env === 'object' ? env.manifest : undefined;
++        const sigs = env && typeof env === 'object' ? env.sigs : undefined;
++        if (typeof text !== 'string')
++            throw new Error('not a signed manifest');
++        if (keys.length) {
++            const bytes = new TextEncoder().encode(text);
++            const list = (Array.isArray(sigs) ? sigs : []).map((x) => (x && typeof x === 'object' ? x.sig : undefined)).filter((x) => typeof x === 'string');
++            const tries = list.flatMap((sig) => keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)));
++            if (!(await Promise.all(tries)).some(Boolean))
++                throw new Error('manifest signature does not verify');
++        }
++        else if (!o.allowUnsigned) {
++            throw new Error('no public key to check the dataset against (set publicKeys, or allowUnsigned for development)');
++        }
++        const m = JSON.parse(text);
++        if (!isManifest(m))
++            throw new Error('not a schema 1 snapshot manifest');
++        if (m.serial < seenSerial)
++            throw new Error(`manifest serial ${m.serial} is older than ${seenSerial}`);
++        const expires = new Date(m.expires_at).getTime();
++        if (!(expires > now()))
++            throw new Error('the dataset has expired');
++        if (!(expires - new Date(m.built_at).getTime() <= MAX_LIFE_MS))
++            throw new Error('the dataset claims a life longer than 30 days');
++        return m;
++    }
++    async function snapshotOf(m, text) {
++        if ((await textSha(text)) !== m.snapshot.sha256)
++            throw new Error('snapshot hash differs from the manifest');
++        const s = JSON.parse(text);
++        if (s.schema !== 1 || !Array.isArray(s.findings) || !Array.isArray(s.variants))
++            throw new Error('not a schema 1 snapshot');
++        return s;
++    }
++    /** The stored snapshot, read once however many checks ask for it at the same time, within 2 s: a storage that
++     * never answers costs one wait, not every later refresh. */
++    function fromStorage() {
++        if (loaded || !o.storage)
++            return Promise.resolve();
++        const st = o.storage;
++        restoring ?? (restoring = within((async () => {
++            const [env, snap, checked] = await Promise.all([st.get('pqr.envelope'), st.get('pqr.snapshot'), st.get('pqr.checked')]);
++            if (!env || !snap || loaded)
++                return;
++            const m = await accept(env, 0);
++            loaded = { manifest: m, snapshot: await snapshotOf(m, snap), checkedAt: Number(checked) || 0 };
++        })(), 2000, undefined)
++            .catch((e) => void (lastError = message(e)))
++            .finally(() => (restoring = undefined)));
++        return restoring;
++    }
++    async function doRefresh() {
++        const stored = o.storage ? await within(o.storage.get('pqr.serial'), 2000, undefined) : undefined;
++        const seen = Math.max(loaded?.manifest.serial ?? 0, Number(stored ?? 0) || 0);
++        const env = await getText(f, join(o.base, '/v1/manifest.signed.json'), 10000, ENVELOPE_MAX);
++        const m = await accept(env, seen);
++        if (loaded && loaded.manifest.snapshot.sha256 === m.snapshot.sha256) {
++            loaded = { ...loaded, manifest: m, checkedAt: now() };
++        }
++        else {
++            const st = await getText(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60000, m.snapshot.bytes);
++            loaded = { manifest: m, snapshot: await snapshotOf(m, st), checkedAt: now() };
++            await o.storage?.set('pqr.snapshot', st);
++        }
++        await o.storage?.set('pqr.envelope', env);
++        await o.storage?.set('pqr.serial', String(m.serial));
++        await o.storage?.set('pqr.checked', String(loaded.checkedAt));
++        lastError = undefined;
++        failures = 0;
++    }
++    /** Brings the snapshot up to date: the stored one first, then the network when it is due (and not backing off
++     * from a failure). Calling it at every wake-up costs nothing while the stored snapshot is fresh. */
++    function refresh() {
++        refreshing ?? (refreshing = fromStorage()
++            .then(() => {
++            if (loaded && now() - loaded.checkedAt <= refreshMs)
++                return;
++            if (now() < retryAt)
++                return;
++            return within(doRefresh().then(() => true), REFRESH_MS, false).then((done) => {
++                if (!done)
++                    throw new Error('refresh timed out');
++            });
++        })
++            .catch((e) => {
++            lastError = message(e);
++            failures++;
++            retryAt = now() + Math.min(refreshMs, RETRY_MS * 2 ** (failures - 1));
++        })
++            .finally(() => {
++            refreshing = undefined;
++        }));
++        return refreshing;
++    }
++    /** The snapshot to answer from by `deadline`; a refresh runs in the background when it is due. */
++    async function current(deadline) {
++        if (!loaded)
++            await within(fromStorage(), deadline - now(), undefined);
++        const due = !loaded || now() - loaded.checkedAt > refreshMs;
++        if (due && now() >= retryAt) {
++            const r = refresh();
++            if (!loaded)
++                await within(r, deadline - now(), undefined);
++        }
++        return loaded;
++    }
++    /** The wallet's caps, and nothing this client does not know: an alert with an unknown level, time frame or
++     * surface is dropped, never promoted. */
++    function capped(r) {
++        const max = o.maxLevel ? LEVELS.indexOf(o.maxLevel) : 0;
++        const alerts = r.alerts
++            .filter((a) => LEVELS.includes(a.level) && WHENS.includes(a.when) && SURFACES.includes(a.surface))
++            .filter((a) => !o.surfaces || o.surfaces.includes(a.surface))
++            .map((a) => (LEVELS.indexOf(a.level) < max ? { ...a, level: LEVELS[max] } : a));
++        const verdict = r.status === 'ok' ? (alerts.map((a) => a.level).sort((x, y) => LEVELS.indexOf(x) - LEVELS.indexOf(y))[0] ?? 'none') : undefined;
++        return { ...r, alerts, ...(verdict ? { verdict } : {}) };
++    }
++    async function check(req) {
++        const deadline = now() + timeoutMs;
++        try {
++            if (o.mode === 'api') {
++                const text = await getText(f, join(o.base, '/v1/check'), timeoutMs, REPORT_MAX, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
++                const r = JSON.parse(text);
++                return isReport(r) ? capped(r) : unavailable('the server answered something that is not a report');
++            }
++            const l = await current(deadline);
++            if (!l)
++                return unavailable(lastError ?? 'no dataset yet');
++            if (!(new Date(l.manifest.expires_at).getTime() > now())) {
++                void refresh();
++                return unavailable('the dataset has expired');
++            }
++            return capped(await decide(l.snapshot, l.manifest.version, req, textSha));
++        }
++        catch (e) {
++            if (e instanceof BadRequest)
++                return unavailable(`bad request: ${e.message}`);
++            return unavailable(message(e));
++        }
++    }
++    return {
++        check,
++        checkAccount: (account, x) => check({ chain_id: x?.chainId, account, intent: 'view', holdings: x?.holdings, approved: x?.approved }),
++        checkAccounts: (accounts, x) => Promise.all(accounts.map((account) => check({ chain_id: x?.chainId, account, intent: 'view', holdings: x?.holdings, approved: x?.approved }))),
++        checkTransaction: (account, tx, x) => check({ chain_id: x?.chainId, account, intent: 'transact', tx, holdings: x?.holdings }),
++        checkTypedData: (account, typedData, x) => check({ chain_id: x?.chainId, account, intent: 'sign', typed_data: typedDataRef(typedData, account.address) }),
++        checkMigration: (account, x) => {
++            const d = x?.destination;
++            const migration = typeof d === 'string' ? { delegate: d } : d ? { delegate: d.address, running: d.running, code_hashes: d.code_hashes } : undefined;
++            return check({ chain_id: x?.chainId, account, intent: 'migrate', holdings: x?.holdings, approved: x?.approved, ...(migration ? { migration } : {}) });
++        },
++        refresh,
++        status: () => ({ version: loaded?.manifest.version, serial: loaded?.manifest.serial, expires_at: loaded?.manifest.expires_at, error: lastError }),
++    };
 +}
-+
-+export function createClient(o: ClientOptions): Client {
-+  const f = o.fetch ?? fetch.bind(globalThis);
-+  const timeoutMs = o.timeoutMs ?? 1500;
-+  const refreshMs = o.refreshMs ?? 86_400_000;
-+  const now = o.now ?? Date.now;
-+  const sha256 = o.sha256 ?? webSha256;
-+  const verify = o.verify ?? webVerify;
-+  const keys = o.publicKeys ?? [];
-+  const textSha = async (t: string) => sha256(new TextEncoder().encode(t));
-+  let loaded: Loaded | undefined;
-+  let restoring: Promise<void> | undefined;
-+  let refreshing: Promise<void> | undefined;
-+  let lastError: string | undefined;
-+  let failures = 0;
-+  let retryAt = 0;
-+
-+  /** Accepts an envelope (`{ manifest, sigs: [{ key, sig }] }`) only when a pinned key signed it (unless allowed
-+   * otherwise), its manifest not older than one seen and not expired. */
-+  async function accept(envelopeText: string, seenSerial: number): Promise<Manifest> {
-+    const env: unknown = JSON.parse(envelopeText);
-+    const text = env && typeof env === 'object' ? (env as Record<string, unknown>).manifest : undefined;
-+    const sigs = env && typeof env === 'object' ? (env as Record<string, unknown>).sigs : undefined;
-+    if (typeof text !== 'string') throw new Error('not a signed manifest');
-+    if (keys.length) {
-+      const bytes = new TextEncoder().encode(text);
-+      const list = (Array.isArray(sigs) ? sigs : []).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>).sig : undefined)).filter((x): x is string => typeof x === 'string');
-+      const tries = list.flatMap((sig) => keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)));
-+      if (!(await Promise.all(tries)).some(Boolean)) throw new Error('manifest signature does not verify');
-+    } else if (!o.allowUnsigned) {
-+      throw new Error('no public key to check the dataset against (set publicKeys, or allowUnsigned for development)');
-+    }
-+    const m: unknown = JSON.parse(text);
-+    if (!isManifest(m)) throw new Error('not a schema 1 snapshot manifest');
-+    if (m.serial < seenSerial) throw new Error(`manifest serial ${m.serial} is older than ${seenSerial}`);
-+    const expires = new Date(m.expires_at).getTime();
-+    if (!(expires > now())) throw new Error('the dataset has expired');
-+    if (!(expires - new Date(m.built_at).getTime() <= MAX_LIFE_MS)) throw new Error('the dataset claims a life longer than 30 days');
-+    return m;
-+  }
-+
-+  async function snapshotOf(m: Manifest, text: string): Promise<Snapshot> {
-+    if ((await textSha(text)) !== m.snapshot.sha256) throw new Error('snapshot hash differs from the manifest');
-+    const s = JSON.parse(text) as Snapshot;
-+    if (s.schema !== 1 || !Array.isArray(s.findings) || !Array.isArray(s.variants)) throw new Error('not a schema 1 snapshot');
-+    return s;
-+  }
-+
-+  /** The stored snapshot, read once however many checks ask for it at the same time, within 2 s: a storage that
-+   * never answers costs one wait, not every later refresh. */
-+  function fromStorage(): Promise<void> {
-+    if (loaded || !o.storage) return Promise.resolve();
-+    const st = o.storage;
-+    restoring ??= within(
-+      (async () => {
-+        const [env, snap, checked] = await Promise.all([st.get('pqr.envelope'), st.get('pqr.snapshot'), st.get('pqr.checked')]);
-+        if (!env || !snap || loaded) return;
-+        const m = await accept(env, 0);
-+        loaded = { manifest: m, snapshot: await snapshotOf(m, snap), checkedAt: Number(checked) || 0 };
-+      })(),
-+      2000,
-+      undefined
-+    )
-+      .catch((e: unknown) => void (lastError = message(e)))
-+      .finally(() => (restoring = undefined));
-+    return restoring;
-+  }
-+
-+  async function doRefresh(): Promise<void> {
-+    const stored = o.storage ? await within(o.storage.get('pqr.serial'), 2000, undefined) : undefined;
-+    const seen = Math.max(loaded?.manifest.serial ?? 0, Number(stored ?? 0) || 0);
-+    const env = await getText(f, join(o.base, '/v1/manifest.signed.json'), 10_000, ENVELOPE_MAX);
-+    const m = await accept(env, seen);
-+    if (loaded && loaded.manifest.snapshot.sha256 === m.snapshot.sha256) {
-+      loaded = { ...loaded, manifest: m, checkedAt: now() };
-+    } else {
-+      const st = await getText(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60_000, m.snapshot.bytes);
-+      loaded = { manifest: m, snapshot: await snapshotOf(m, st), checkedAt: now() };
-+      await o.storage?.set('pqr.snapshot', st);
-+    }
-+    await o.storage?.set('pqr.envelope', env);
-+    await o.storage?.set('pqr.serial', String(m.serial));
-+    await o.storage?.set('pqr.checked', String(loaded.checkedAt));
-+    lastError = undefined;
-+    failures = 0;
-+  }
-+
-+  /** Brings the snapshot up to date: the stored one first, then the network when it is due (and not backing off
-+   * from a failure). Calling it at every wake-up costs nothing while the stored snapshot is fresh. */
-+  function refresh(): Promise<void> {
-+    refreshing ??= fromStorage()
-+      .then(() => {
-+        if (loaded && now() - loaded.checkedAt <= refreshMs) return;
-+        if (now() < retryAt) return;
-+        return within(doRefresh().then(() => true), REFRESH_MS, false).then((done) => {
-+          if (!done) throw new Error('refresh timed out');
-+        });
-+      })
-+      .catch((e: unknown) => {
-+        lastError = message(e);
-+        failures++;
-+        retryAt = now() + Math.min(refreshMs, RETRY_MS * 2 ** (failures - 1));
-+      })
-+      .finally(() => {
-+        refreshing = undefined;
-+      });
-+    return refreshing;
-+  }
-+
-+  /** The snapshot to answer from by `deadline`; a refresh runs in the background when it is due. */
-+  async function current(deadline: number): Promise<Loaded | undefined> {
-+    if (!loaded) await within(fromStorage(), deadline - now(), undefined);
-+    const due = !loaded || now() - loaded.checkedAt > refreshMs;
-+    if (due && now() >= retryAt) {
-+      const r = refresh();
-+      if (!loaded) await within(r, deadline - now(), undefined);
-+    }
-+    return loaded;
-+  }
-+
-+  /** The wallet's caps, and nothing this client does not know: an alert with an unknown level, time frame or
-+   * surface is dropped, never promoted. */
-+  function capped(r: Report): Report {
-+    const max = o.maxLevel ? LEVELS.indexOf(o.maxLevel) : 0;
-+    const alerts = r.alerts
-+      .filter((a) => LEVELS.includes(a.level) && WHENS.includes(a.when) && SURFACES.includes(a.surface))
-+      .filter((a) => !o.surfaces || o.surfaces.includes(a.surface))
-+      .map((a) => (LEVELS.indexOf(a.level) < max ? { ...a, level: LEVELS[max] } : a));
-+    const verdict = r.status === 'ok' ? (alerts.map((a) => a.level).sort((x, y) => LEVELS.indexOf(x) - LEVELS.indexOf(y))[0] ?? 'none') : undefined;
-+    return { ...r, alerts, ...(verdict ? { verdict } : {}) };
-+  }
-+
-+  async function check(req: CheckRequest): Promise<Result> {
-+    const deadline = now() + timeoutMs;
-+    try {
-+      if (o.mode === 'api') {
-+        const text = await getText(f, join(o.base, '/v1/check'), timeoutMs, REPORT_MAX, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
-+        const r: unknown = JSON.parse(text);
-+        return isReport(r) ? capped(r) : unavailable('the server answered something that is not a report');
-+      }
-+      const l = await current(deadline);
-+      if (!l) return unavailable(lastError ?? 'no dataset yet');
-+      if (!(new Date(l.manifest.expires_at).getTime() > now())) {
-+        void refresh();
-+        return unavailable('the dataset has expired');
-+      }
-+      return capped(await decide(l.snapshot, l.manifest.version, req, textSha));
-+    } catch (e) {
-+      if (e instanceof BadRequest) return unavailable(`bad request: ${e.message}`);
-+      return unavailable(message(e));
-+    }
-+  }
-+
-+  return {
-+    check,
-+    checkAccount: (account, x) => check({ chain_id: x?.chainId, account, intent: 'view', holdings: x?.holdings, approved: x?.approved }),
-+    checkAccounts: (accounts, x) => Promise.all(accounts.map((account) => check({ chain_id: x?.chainId, account, intent: 'view', holdings: x?.holdings, approved: x?.approved }))),
-+    checkTransaction: (account, tx, x) => check({ chain_id: x?.chainId, account, intent: 'transact', tx, holdings: x?.holdings }),
-+    checkTypedData: (account, typedData, x) => check({ chain_id: x?.chainId, account, intent: 'sign', typed_data: typedDataRef(typedData, account.address) }),
-+    checkMigration: (account, x) => {
-+      const d = x?.destination;
-+      const migration = typeof d === 'string' ? { delegate: d } : d ? { delegate: d.address, running: d.running, code_hashes: d.code_hashes } : undefined;
-+      return check({ chain_id: x?.chainId, account, intent: 'migrate', holdings: x?.holdings, approved: x?.approved, ...(migration ? { migration } : {}) });
-+    },
-+    refresh,
-+    status: () => ({ version: loaded?.manifest.version, serial: loaded?.manifest.serial, expires_at: loaded?.manifest.expires_at, error: lastError }),
-+  };
-+}
-diff --git a/src/background/service/pqReadiness/sdk/lookup.ts b/src/background/service/pqReadiness/sdk/lookup.ts
+diff --git a/src/background/service/pqReadiness/sdk/lookup.d.ts b/src/background/service/pqReadiness/sdk/lookup.d.ts
 new file mode 100644
-index 0000000..b9f87ed
+index 0000000..06b0860
 --- /dev/null
-+++ b/src/background/service/pqReadiness/sdk/lookup.ts
-@@ -0,0 +1,304 @@
++++ b/src/background/service/pqReadiness/sdk/lookup.d.ts
+@@ -0,0 +1,64 @@
 +/**
 + * The decision of `src/compose.rs`, on the device: the subjects of a request, the variant each link falls in, one
 + * alert per finding, folded and ordered. `spec/vectors.json` holds cases both must answer alike.
 + */
-+import type { Account, Alert, CheckRequest, Finding, Kind, Report, State } from './types';
-+
++import type { Account, Alert, CheckRequest, Finding, Kind, Report, State } from './types.js';
 +export interface Rel {
-+  f: number;
-+  k: Kind;
-+  r?: string;
-+  n?: string;
-+  v: number;
++    f: number;
++    k: Kind;
++    r?: string;
++    n?: string;
++    v: number;
 +}
-+
 +export interface Variant {
-+  contexts: string[];
-+  states: string[];
-+  intents: string[];
-+  level: Alert['level'];
-+  when: Alert['when'];
-+  template: string;
-+  rule: string;
++    contexts: string[];
++    states: string[];
++    intents: string[];
++    level: Alert['level'];
++    when: Alert['when'];
++    template: string;
++    rule: string;
 +}
-+
 +export interface Template {
-+  headline: string;
-+  headline_many?: string;
-+  body: string;
-+  body_many?: string;
-+  action_many?: string;
-+  action: string;
-+  fold?: boolean;
++    headline: string;
++    headline_many?: string;
++    body: string;
++    body_many?: string;
++    action_many?: string;
++    action: string;
++    fold?: boolean;
 +}
-+
 +export interface Indicator {
-+  prefix: string;
-+  len: number;
-+  state: string;
-+  delegate?: boolean;
++    prefix: string;
++    len: number;
++    state: string;
++    delegate?: boolean;
 +}
-+
 +export interface Snapshot {
-+  schema: number;
-+  chain_id: number;
-+  registry_commit: string;
-+  as_of: string;
-+  changes: Record<string, { status: string }>;
-+  indicators: Indicator[];
-+  templates: Record<string, Template>;
-+  variants: Variant[][];
-+  findings: Finding[];
-+  relations: Record<string, Rel[]>;
++    schema: number;
++    chain_id: number;
++    registry_commit: string;
++    as_of: string;
++    changes: Record<string, {
++        status: string;
++    }>;
++    indicators: Indicator[];
++    templates: Record<string, Template>;
++    variants: Variant[][];
++    findings: Finding[];
++    relations: Record<string, Rel[]>;
 +}
-+
-+export class BadRequest extends Error {}
-+
-+const STATES: State[] = ['eoa', 'delegated', 'key-off', 'keyed', 'contract', 'unknown'];
++export declare class BadRequest extends Error {
++}
++export declare function addressArgs(data: string): [string, string][];
++export declare function short(a: string): string;
++export declare function clip(s: string, n: number): string;
++export declare function paramsFor(project: string, contract: string, key: string, role: string | undefined, note: string | undefined, category: string, date: string, count: number): Record<string, string>;
++export declare function fill(text: string, params: Record<string, string>): string;
++/** The account's state, and its delegate when the code names one. */
++export declare function accountState(a: Account, indicators: Indicator[]): [State, string | undefined];
++export declare function surface(context: string, intent: string): Alert['surface'];
++export type Sha256 = (text: string) => Promise<string>;
++/** What changes when anything a user saw changes, and which findings fold into the line (as in compose.rs). */
++export declare function revInput(v: Variant, f: Finding, folded: string[]): string;
++export declare function decide(s: Snapshot, version: string, req: CheckRequest, sha256: Sha256): Promise<Report>;
+diff --git a/src/background/service/pqReadiness/sdk/lookup.js b/src/background/service/pqReadiness/sdk/lookup.js
+new file mode 100644
+index 0000000..c3baecd
+--- /dev/null
++++ b/src/background/service/pqReadiness/sdk/lookup.js
+@@ -0,0 +1,259 @@
++export class BadRequest extends Error {
++}
++const STATES = ['eoa', 'delegated', 'key-off', 'keyed', 'contract', 'unknown'];
 +const INTENTS = ['view', 'transact', 'sign', 'migrate'];
 +const LEVELS = ['critical', 'warning', 'info'];
 +/** Which context speaks for a finding matched twice at one level (as in compose.rs). */
@@ -864,375 +1007,407 @@ index 0000000..b9f87ed
 +const ADDRESS = /^0x[0-9a-f]{40}$/;
 +const HASH = /^0x[0-9a-f]{64}$/;
 +const HEX = /^0x([0-9a-f]{2})*$/;
-+
-+const rank = (list: readonly string[], v: string) => {
-+  const i = list.indexOf(v);
-+  return i < 0 ? list.length : i;
++const rank = (list, v) => {
++    const i = list.indexOf(v);
++    return i < 0 ? list.length : i;
 +};
-+
 +/** Selector -> [argument index, role] of the address arguments a user should know about (as in compose.rs). */
-+const DECODED: Record<string, [number, string][]> = {
-+  '0x095ea7b3': [[0, 'spender']],
-+  '0x39509351': [[0, 'spender']],
-+  '0xa22cb465': [[0, 'operator']],
-+  '0xa9059cbb': [[0, 'recipient']],
-+  '0x23b872dd': [[1, 'recipient']],
-+  '0x42842e0e': [[1, 'recipient']],
-+  '0xb88d4fde': [[1, 'recipient']],
-+  '0xf242432a': [[1, 'recipient']],
-+  '0x87517c45': [[1, 'spender']],
++const DECODED = {
++    '0x095ea7b3': [[0, 'spender']],
++    '0x39509351': [[0, 'spender']],
++    '0xa22cb465': [[0, 'operator']],
++    '0xa9059cbb': [[0, 'recipient']],
++    '0x23b872dd': [[1, 'recipient']],
++    '0x42842e0e': [[1, 'recipient']],
++    '0xb88d4fde': [[1, 'recipient']],
++    '0xf242432a': [[1, 'recipient']],
++    '0x87517c45': [[1, 'spender']],
 +};
-+
-+export function addressArgs(data: string): [string, string][] {
-+  const d = data.toLowerCase();
-+  if (!HEX.test(d) || d.length < 10) return [];
-+  const out: [string, string][] = [];
-+  for (const [i, role] of DECODED[d.slice(0, 10)] ?? []) {
-+    const w = d.slice(10 + i * 64, 10 + (i + 1) * 64);
-+    if (w.length === 64 && /^0{24}/.test(w)) out.push([role, '0x' + w.slice(24)]);
-+  }
-+  return out;
-+}
-+
-+export function short(a: string): string {
-+  return a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a;
-+}
-+
-+export function clip(s: string, n: number): string {
-+  const c = [...s];
-+  return c.length <= n ? s : c.slice(0, n - 3).join('') + '...';
-+}
-+
-+const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', recent: 'signer', fixer: 'admin' };
-+
-+/** `{category}` in our words, never the card's (as in compose.rs). */
-+const CATEGORY_WORDS: Record<string, string> = {
-+  'quantum-exposure': 'quantum exposure',
-+  'breaks-at-activation': 'would break if EIP-8151 activates',
-+  'voided-by-migration': 'signatures it checks could be voided',
-+  'migration-notice': 'a key it trusts must be replaced before it is turned off',
-+};
-+const categoryWords = (c: string) => (Object.prototype.hasOwnProperty.call(CATEGORY_WORDS, c) ? CATEGORY_WORDS[c] : 'registry finding');
-+
-+export function paramsFor(project: string, contract: string, key: string, role: string | undefined, note: string | undefined, category: string, date: string, count: number): Record<string, string> {
-+  const name = project === '' ? 'the contract' : clip(project, 32);
-+  return {
-+    name,
-+    Name: project === '' ? 'The contract' : name,
-+    contract: short(contract),
-+    key: HASH.test(key) ? 'the code of a listed contract' : short(key),
-+    role: (role !== undefined && ROLE_WORD[role]) || 'key',
-+    a_role: `${/^[aeiou]/.test((role !== undefined && ROLE_WORD[role]) || 'key') ? 'an' : 'a'} ${(role !== undefined && ROLE_WORD[role]) || 'key'}`,
-+    note: note ?? 'dependency',
-+    category,
-+    date,
-+    count: String(count),
-+  };
-+}
-+
-+export function fill(text: string, params: Record<string, string>): string {
-+  return text
-+    .replace(/\{([^{}]*)\}/g, (m, k: string) => (Object.prototype.hasOwnProperty.call(params, k) ? params[k] : m))
-+    .split(/\s+/)
-+    .filter(Boolean)
-+    .join(' ');
-+}
-+
-+/** The account's state, and its delegate when the code names one. */
-+export function accountState(a: Account, indicators: Indicator[]): [State, string | undefined] {
-+  if (a.state != null) {
-+    if (!STATES.includes(a.state)) throw new BadRequest(`account.state: ${JSON.stringify(a.state)} is not one of ${STATES.join(', ')}`);
-+    return [a.state, a.delegate ?? undefined];
-+  }
-+  if (a.code != null) {
-+    const c = a.code.toLowerCase();
-+    if (!HEX.test(c)) throw new BadRequest('account.code: not 0x-prefixed hex');
-+    if (c === '0x') return ['eoa', undefined];
-+    for (const ind of indicators) {
-+      if (c.startsWith(ind.prefix) && (c.length - 2) / 2 === ind.len) {
-+        if (!STATES.includes(ind.state as State)) throw new BadRequest(`indicator with an unknown state ${ind.state}`);
-+        const d = ind.delegate && c.length >= 48 ? '0x' + c.slice(8, 48) : undefined;
-+        return [ind.state as State, a.delegate ?? d];
-+      }
++export function addressArgs(data) {
++    const d = data.toLowerCase();
++    if (!HEX.test(d) || d.length < 10)
++        return [];
++    const out = [];
++    for (const [i, role] of DECODED[d.slice(0, 10)] ?? []) {
++        const w = d.slice(10 + i * 64, 10 + (i + 1) * 64);
++        if (w.length === 64 && /^0{24}/.test(w))
++            out.push([role, '0x' + w.slice(24)]);
 +    }
-+    return ['contract', a.delegate ?? undefined];
-+  }
-+  return a.delegate != null ? ['delegated', a.delegate] : ['unknown', undefined];
++    return out;
 +}
-+
-+function intentOf(req: CheckRequest): string {
-+  if (req.intent == null) return req.tx ? 'transact' : req.typed_data ? 'sign' : 'view';
-+  if (!INTENTS.includes(req.intent)) throw new BadRequest(`intent: ${JSON.stringify(req.intent)} is not one of ${INTENTS.join(', ')}`);
-+  return req.intent;
++export function short(a) {
++    return a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a;
 +}
-+
-+interface Subject {
-+  context: string;
-+  via?: string;
-+  key: string;
++export function clip(s, n) {
++    const c = [...s];
++    return c.length <= n ? s : c.slice(0, n - 3).join('') + '...';
 +}
-+
++const ROLE_WORD = { signer: 'signer', owner: 'owner', member: 'committee member', recent: 'signer', fixer: 'admin' };
++/** `{category}` in our words, never the card's (as in compose.rs). */
++const CATEGORY_WORDS = {
++    'quantum-exposure': 'quantum exposure',
++    'breaks-at-activation': 'would break if EIP-8151 activates',
++    'voided-by-migration': 'signatures it checks could be voided',
++    'migration-notice': 'a key it trusts must be replaced before it is turned off',
++};
++const categoryWords = (c) => (Object.prototype.hasOwnProperty.call(CATEGORY_WORDS, c) ? CATEGORY_WORDS[c] : 'registry finding');
++export function paramsFor(project, contract, key, role, note, category, date, count) {
++    const name = project === '' ? 'the contract' : clip(project, 32);
++    return {
++        name,
++        Name: project === '' ? 'The contract' : name,
++        contract: short(contract),
++        key: HASH.test(key) ? 'the code of a listed contract' : short(key),
++        role: (role !== undefined && ROLE_WORD[role]) || 'key',
++        a_role: `${/^[aeiou]/.test((role !== undefined && ROLE_WORD[role]) || 'key') ? 'an' : 'a'} ${(role !== undefined && ROLE_WORD[role]) || 'key'}`,
++        note: note ?? 'dependency',
++        category,
++        date,
++        count: String(count),
++    };
++}
++export function fill(text, params) {
++    return text
++        .replace(/\{([^{}]*)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(params, k) ? params[k] : m))
++        .split(/\s+/)
++        .filter(Boolean)
++        .join(' ');
++}
++/** The account's state, and its delegate when the code names one. */
++export function accountState(a, indicators) {
++    if (a.state != null) {
++        if (!STATES.includes(a.state))
++            throw new BadRequest(`account.state: ${JSON.stringify(a.state)} is not one of ${STATES.join(', ')}`);
++        return [a.state, a.delegate ?? undefined];
++    }
++    if (a.code != null) {
++        const c = a.code.toLowerCase();
++        if (!HEX.test(c))
++            throw new BadRequest('account.code: not 0x-prefixed hex');
++        if (c === '0x')
++            return ['eoa', undefined];
++        for (const ind of indicators) {
++            if (c.startsWith(ind.prefix) && (c.length - 2) / 2 === ind.len) {
++                if (!STATES.includes(ind.state))
++                    throw new BadRequest(`indicator with an unknown state ${ind.state}`);
++                const d = ind.delegate && c.length >= 48 ? '0x' + c.slice(8, 48) : undefined;
++                return [ind.state, a.delegate ?? d];
++            }
++        }
++        return ['contract', a.delegate ?? undefined];
++    }
++    return a.delegate != null ? ['delegated', a.delegate] : ['unknown', undefined];
++}
++function intentOf(req) {
++    if (req.intent == null)
++        return req.tx ? 'transact' : req.typed_data ? 'sign' : 'view';
++    if (!INTENTS.includes(req.intent))
++        throw new BadRequest(`intent: ${JSON.stringify(req.intent)} is not one of ${INTENTS.join(', ')}`);
++    return req.intent;
++}
 +/** The subjects of a request, and how many optional ones (holdings, approvals, a signature's spenders) were left
 + * out because they are not addresses. */
-+function subjects(req: CheckRequest, state: string, delegate: string | undefined, intent: string): [Subject[], number] {
-+  const addr = (field: string, v: unknown) => {
-+    const a = String(v).toLowerCase();
-+    if (!ADDRESS.test(a)) throw new BadRequest(`${field}: ${JSON.stringify(a)} is not a 0x-prefixed 20-byte address`);
-+    return a;
-+  };
-+  let skipped = 0;
-+  const optional = (out: Subject[], context: string, via: string | undefined, v: unknown) => {
-+    const a = typeof v === 'string' ? v.toLowerCase() : '';
-+    if (ADDRESS.test(a)) out.push({ context, ...(via ? { via } : {}), key: a });
-+    else skipped++;
-+  };
-+  const out: Subject[] = [{ context: 'self', key: addr('account.address', req.account.address) }];
-+  const runsCtx = state === 'delegated' || state === 'key-off' ? 'delegate' : 'self';
-+  const m = intent === 'migrate' && req.migration?.delegate != null ? req.migration : undefined;
-+  if (m) {
-+    out.push({ context: 'delegate', key: addr('migration.delegate', m.delegate) });
-+    for (const r of m.running ?? []) out.push({ context: 'delegate', key: addr('migration.running[]', r) });
-+    for (const h of m.code_hashes ?? []) {
-+      const x = String(h).toLowerCase();
-+      if (!HASH.test(x)) throw new BadRequest(`migration.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
-+      out.push({ context: 'delegate', key: x });
++function subjects(req, state, delegate, intent) {
++    const addr = (field, v) => {
++        const a = String(v).toLowerCase();
++        if (!ADDRESS.test(a))
++            throw new BadRequest(`${field}: ${JSON.stringify(a)} is not a 0x-prefixed 20-byte address`);
++        return a;
++    };
++    let skipped = 0;
++    const optional = (out, context, via, v) => {
++        const a = typeof v === 'string' ? v.toLowerCase() : '';
++        if (ADDRESS.test(a))
++            out.push({ context, ...(via ? { via } : {}), key: a });
++        else
++            skipped++;
++    };
++    const out = [{ context: 'self', key: addr('account.address', req.account.address) }];
++    const runsCtx = state === 'delegated' || state === 'key-off' ? 'delegate' : 'self';
++    const m = intent === 'migrate' && req.migration?.delegate != null ? req.migration : undefined;
++    if (m) {
++        out.push({ context: 'delegate', key: addr('migration.delegate', m.delegate) });
++        for (const r of m.running ?? [])
++            out.push({ context: 'delegate', key: addr('migration.running[]', r) });
++        for (const h of m.code_hashes ?? []) {
++            const x = String(h).toLowerCase();
++            if (!HASH.test(x))
++                throw new BadRequest(`migration.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
++            out.push({ context: 'delegate', key: x });
++        }
 +    }
-+  } else {
-+    if (delegate != null) out.push({ context: 'delegate', key: addr('account.delegate', delegate) });
-+    for (const r of req.account.running ?? []) out.push({ context: runsCtx, key: addr('account.running[]', r) });
-+    for (const h of req.account.code_hashes ?? []) {
-+      const x = String(h).toLowerCase();
-+      if (!HASH.test(x)) throw new BadRequest(`account.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
-+      out.push({ context: runsCtx, key: x });
++    else {
++        if (delegate != null)
++            out.push({ context: 'delegate', key: addr('account.delegate', delegate) });
++        for (const r of req.account.running ?? [])
++            out.push({ context: runsCtx, key: addr('account.running[]', r) });
++        for (const h of req.account.code_hashes ?? []) {
++            const x = String(h).toLowerCase();
++            if (!HASH.test(x))
++                throw new BadRequest(`account.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
++            out.push({ context: runsCtx, key: x });
++        }
 +    }
-+  }
-+  const tx = req.tx;
-+  if (tx) {
-+    if (tx.to != null) out.push({ context: 'target', via: 'to', key: addr('tx.to', tx.to) });
-+    if (tx.data != null) {
-+      if (!HEX.test(tx.data.toLowerCase())) throw new BadRequest('tx.data: not 0x-prefixed hex');
-+      for (const [via, a] of addressArgs(tx.data)) out.push({ context: via === 'spender' || via === 'operator' ? 'approved' : 'target', via, key: a });
++    const tx = req.tx;
++    if (tx) {
++        if (tx.to != null)
++            out.push({ context: 'target', via: 'to', key: addr('tx.to', tx.to) });
++        if (tx.data != null) {
++            if (!HEX.test(tx.data.toLowerCase()))
++                throw new BadRequest('tx.data: not 0x-prefixed hex');
++            for (const [via, a] of addressArgs(tx.data))
++                out.push({ context: via === 'spender' || via === 'operator' ? 'approved' : 'target', via, key: a });
++        }
++        for (const a of tx.authorization_list ?? [])
++            out.push({ context: 'new_delegate', key: addr('tx.authorization_list[].address', a.address) });
 +    }
-+    for (const a of tx.authorization_list ?? []) out.push({ context: 'new_delegate', key: addr('tx.authorization_list[].address', a.address) });
-+  }
-+  const td = req.typed_data;
-+  if (td) {
-+    if (td.verifying_contract != null) out.push({ context: 'verifying', key: addr('typed_data.verifying_contract', td.verifying_contract) });
-+    for (const a of td.addresses ?? []) optional(out, 'approved', 'message', a);
-+  }
-+  for (const h of req.holdings ?? []) optional(out, 'holding', undefined, h);
-+  for (const h of req.approved ?? []) optional(out, 'approved', undefined, h);
-+  if (out.length > MAX_SUBJECTS) throw new BadRequest(`${out.length} subjects in one request (limit ${MAX_SUBJECTS})`);
-+  return [out, skipped];
++    const td = req.typed_data;
++    if (td) {
++        if (td.verifying_contract != null)
++            out.push({ context: 'verifying', key: addr('typed_data.verifying_contract', td.verifying_contract) });
++        for (const a of td.addresses ?? [])
++            optional(out, 'approved', 'message', a);
++    }
++    for (const h of req.holdings ?? [])
++        optional(out, 'holding', undefined, h);
++    for (const h of req.approved ?? [])
++        optional(out, 'approved', undefined, h);
++    if (out.length > MAX_SUBJECTS)
++        throw new BadRequest(`${out.length} subjects in one request (limit ${MAX_SUBJECTS})`);
++    return [out, skipped];
 +}
-+
-+export function surface(context: string, intent: string): Alert['surface'] {
-+  if (intent === 'migrate') return 'migration';
-+  return intent !== 'view' && ['target', 'verifying', 'approved', 'new_delegate'].includes(context) ? 'signing' : 'account';
++export function surface(context, intent) {
++    if (intent === 'migrate')
++        return 'migration';
++    return intent !== 'view' && ['target', 'verifying', 'approved', 'new_delegate'].includes(context) ? 'signing' : 'account';
 +}
-+
-+export type Sha256 = (text: string) => Promise<string>;
-+
 +/** What changes when anything a user saw changes, and which findings fold into the line (as in compose.rs). */
-+export function revInput(v: Variant, f: Finding, folded: string[]): string {
-+  return [v.level, v.when, v.template, f.id, f.severity, f.status, f.title, f.what_happens ?? '', f.team_action ?? '', folded.join(',')].join('|');
++export function revInput(v, f, folded) {
++    return [v.level, v.when, v.template, f.id, f.severity, f.status, f.title, f.what_happens ?? '', f.team_action ?? '', folded.join(',')].join('|');
 +}
-+
-+export async function decide(s: Snapshot, version: string, req: CheckRequest, sha256: Sha256): Promise<Report> {
-+  const [state, delegate] = accountState(req.account, s.indicators);
-+  const intent = intentOf(req);
-+  const [subs, skipped] = subjects(req, state, delegate, intent);
-+  const dataset = { version, registry_commit: s.registry_commit, as_of: s.as_of };
-+  const coverage = { as_of: s.as_of, state_unknown: state === 'unknown', state, ...(skipped ? { skipped } : {}) };
-+  if ((req.chain_id ?? 1) !== s.chain_id) return { schema: 1, status: 'unsupported_chain', dataset, coverage, alerts: [], findings: {} };
-+
-+  const best = new Map<number, { v: Variant; sub: Subject; rel: Rel }>();
-+  const order = (v: Variant, sub: Subject) => [rank(LEVELS, v.level), rank(PREFERENCE, sub.context)];
-+  for (const sub of subs) {
-+    for (const rel of s.relations[sub.key] ?? []) {
-+      const v = s.variants[rel.v]?.find((x) => x.contexts.includes(sub.context) && x.states.includes(state) && x.intents.includes(intent));
-+      if (!v) continue;
-+      const old = best.get(rel.f);
-+      if (old) {
-+        const [a, b] = [order(old.v, old.sub), order(v, sub)];
-+        if (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1])) continue;
-+      }
-+      best.set(rel.f, { v, sub, rel });
++export async function decide(s, version, req, sha256) {
++    const [state, delegate] = accountState(req.account, s.indicators);
++    const intent = intentOf(req);
++    const [subs, skipped] = subjects(req, state, delegate, intent);
++    const dataset = { version, registry_commit: s.registry_commit, as_of: s.as_of };
++    const coverage = { as_of: s.as_of, state_unknown: state === 'unknown', state, ...(skipped ? { skipped } : {}) };
++    if ((req.chain_id ?? 1) !== s.chain_id)
++        return { schema: 1, status: 'unsupported_chain', dataset, coverage, alerts: [], findings: {} };
++    const best = new Map();
++    const order = (v, sub) => [rank(LEVELS, v.level), rank(PREFERENCE, sub.context)];
++    for (const sub of subs) {
++        for (const rel of s.relations[sub.key] ?? []) {
++            const v = s.variants[rel.v]?.find((x) => x.contexts.includes(sub.context) && x.states.includes(state) && x.intents.includes(intent));
++            if (!v)
++                continue;
++            const old = best.get(rel.f);
++            if (old) {
++                const [a, b] = [order(old.v, old.sub), order(v, sub)];
++                if (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]))
++                    continue;
++            }
++            best.set(rel.f, { v, sub, rel });
++        }
 +    }
-+  }
-+  // A finding through shared code says nothing new when the account's own card (or its delegate's) has the same
-+  // pattern.
-+  const own = new Set([...best].filter(([, x]) => x.rel.k === 'contract' && (x.sub.context === 'self' || x.sub.context === 'delegate')).map(([fi]) => s.findings[fi].pattern));
-+  for (const [fi, x] of [...best]) if (x.rel.k === 'runs' && own.has(s.findings[fi].pattern)) best.delete(fi);
-+  const groups = new Map<string, { f: Finding; v: Variant; sub: Subject; rel: Rel }[]>();
-+  for (const [fi, x] of best) {
-+    const fold = s.templates[x.v.template]?.fold === true;
-+    const key = JSON.stringify([rank(LEVELS, x.v.level), x.v.template, x.v.when, x.sub.context, fold ? '' : x.sub.key]);
-+    const g = groups.get(key) ?? [];
-+    g.push({ f: s.findings[fi], ...x });
-+    groups.set(key, g);
-+  }
-+  const alerts: Alert[] = [];
-+  const findings: Record<string, Finding> = {};
-+  for (const items of groups.values()) {
-+    items.sort((a, b) => rank(SEVERITY, a.f.severity) - rank(SEVERITY, b.f.severity) || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0));
-+    const { f, v, sub, rel } = items[0];
-+    const t = s.templates[v.template];
-+    const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, categoryWords(f.category), f.as_of ?? '', items.length);
-+    for (const it of items) findings[it.f.id] = it.f;
-+    alerts.push({
-+      id: `${f.id}:${sub.context}:${surface(sub.context, intent)}`,
-+      rev: (await sha256(revInput(v, f, items.map((x) => x.f.id)))).slice(0, 12),
-+      level: v.level,
-+      when: v.when,
-+      surface: surface(sub.context, intent),
-+      template: v.template,
-+      params,
-+      headline: fill(items.length > 1 && t.headline_many ? t.headline_many : t.headline, params),
-+      body: fill(items.length > 1 && t.body_many ? t.body_many : t.body, params),
-+      action: fill(items.length > 1 && t.action_many ? t.action_many : t.action, params),
-+      rule: v.rule,
-+      relation: { context: sub.context, ...(sub.via ? { via: sub.via } : {}), kind: rel.k, ...(rel.r ? { role: rel.r } : {}), key: sub.key },
-+      depends_on: f.depends_on ?? [],
-+      finding: f.id,
-+      ...(items.length > 1 ? { also: items.slice(1).map((x) => x.f.id) } : {}),
-+    });
-+  }
-+  const sev = (a: Alert) => rank(SEVERITY, findings[a.finding].severity);
-+  alerts.sort((a, b) => rank(LEVELS, a.level) - rank(LEVELS, b.level) || sev(a) - sev(b) || (a.finding < b.finding ? -1 : a.finding > b.finding ? 1 : 0));
-+  return { schema: 1, status: 'ok', verdict: alerts[0]?.level ?? 'none', dataset, coverage, alerts, findings };
++    // A finding through shared code says nothing new when the account's own card (or its delegate's) has the same
++    // pattern.
++    const own = new Set([...best].filter(([, x]) => x.rel.k === 'contract' && (x.sub.context === 'self' || x.sub.context === 'delegate')).map(([fi]) => s.findings[fi].pattern));
++    for (const [fi, x] of [...best])
++        if (x.rel.k === 'runs' && own.has(s.findings[fi].pattern))
++            best.delete(fi);
++    const groups = new Map();
++    for (const [fi, x] of best) {
++        const fold = s.templates[x.v.template]?.fold === true;
++        const key = JSON.stringify([rank(LEVELS, x.v.level), x.v.template, x.v.when, x.sub.context, fold ? '' : x.sub.key]);
++        const g = groups.get(key) ?? [];
++        g.push({ f: s.findings[fi], ...x });
++        groups.set(key, g);
++    }
++    const alerts = [];
++    const findings = {};
++    for (const items of groups.values()) {
++        items.sort((a, b) => rank(SEVERITY, a.f.severity) - rank(SEVERITY, b.f.severity) || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0));
++        const { f, v, sub, rel } = items[0];
++        const t = s.templates[v.template];
++        const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, categoryWords(f.category), f.as_of ?? '', items.length);
++        for (const it of items)
++            findings[it.f.id] = it.f;
++        alerts.push({
++            id: `${f.id}:${sub.context}:${surface(sub.context, intent)}`,
++            rev: (await sha256(revInput(v, f, items.map((x) => x.f.id)))).slice(0, 12),
++            level: v.level,
++            when: v.when,
++            surface: surface(sub.context, intent),
++            template: v.template,
++            params,
++            headline: fill(items.length > 1 && t.headline_many ? t.headline_many : t.headline, params),
++            body: fill(items.length > 1 && t.body_many ? t.body_many : t.body, params),
++            action: fill(items.length > 1 && t.action_many ? t.action_many : t.action, params),
++            rule: v.rule,
++            relation: { context: sub.context, ...(sub.via ? { via: sub.via } : {}), kind: rel.k, ...(rel.r ? { role: rel.r } : {}), key: sub.key },
++            depends_on: f.depends_on ?? [],
++            finding: f.id,
++            ...(items.length > 1 ? { also: items.slice(1).map((x) => x.f.id) } : {}),
++        });
++    }
++    const sev = (a) => rank(SEVERITY, findings[a.finding].severity);
++    alerts.sort((a, b) => rank(LEVELS, a.level) - rank(LEVELS, b.level) || sev(a) - sev(b) || (a.finding < b.finding ? -1 : a.finding > b.finding ? 1 : 0));
++    return { schema: 1, status: 'ok', verdict: alerts[0]?.level ?? 'none', dataset, coverage, alerts, findings };
 +}
-diff --git a/src/background/service/pqReadiness/sdk/types.ts b/src/background/service/pqReadiness/sdk/types.ts
+diff --git a/src/background/service/pqReadiness/sdk/types.d.ts b/src/background/service/pqReadiness/sdk/types.d.ts
 new file mode 100644
-index 0000000..58a001b
+index 0000000..246d2e6
 --- /dev/null
-+++ b/src/background/service/pqReadiness/sdk/types.ts
-@@ -0,0 +1,119 @@
++++ b/src/background/service/pqReadiness/sdk/types.d.ts
+@@ -0,0 +1,134 @@
 +/** The request and report of `spec/` (and of `src/model.rs`). */
-+
 +export type Level = 'critical' | 'warning' | 'info';
 +export type When = 'now' | 'before-key-off' | 'before-fork' | 'long-term';
 +export type Surface = 'account' | 'signing' | 'migration';
 +export type State = 'eoa' | 'delegated' | 'key-off' | 'keyed' | 'contract' | 'unknown';
 +export type Intent = 'view' | 'transact' | 'sign' | 'migrate';
 +export type Kind = 'contract' | 'runs' | 'party' | 'component';
-+
 +export interface Account {
-+  address: string;
-+  state?: State;
-+  /** The account's code when it is at most 23 bytes; the state is read from it. */
-+  code?: string;
-+  delegate?: string;
-+  /** Addresses of the code the account runs (implementation, the delegate's implementation). */
-+  running?: string[];
-+  /** `codeHash` (eth_getProof) of the code the account runs. */
-+  code_hashes?: string[];
++    address: string;
++    state?: State;
++    /** The account's code when it is at most 23 bytes; the state is read from it. */
++    code?: string;
++    delegate?: string;
++    /** Addresses of the code the account runs (implementation, the delegate's implementation). */
++    running?: string[];
++    /** `codeHash` (eth_getProof) of the code the account runs. */
++    code_hashes?: string[];
 +}
-+
 +export interface Tx {
-+  to?: string;
-+  data?: string;
-+  authorization_list?: { address: string }[];
++    to?: string;
++    data?: string;
++    authorization_list?: {
++        address: string;
++    }[];
 +}
-+
 +export interface TypedDataRef {
-+  verifying_contract?: string;
-+  /** Spenders and operators the signature names (fields `spender`, `operator`). */
-+  addresses?: unknown[];
++    verifying_contract?: string;
++    /** Spenders and operators the signature names (fields `spender`, `operator`). */
++    addresses?: unknown[];
 +}
-+
 +export interface CheckRequest {
-+  chain_id?: number;
-+  account: Account;
-+  intent?: Intent;
-+  /** The logic the account will run once its key is off, when that changes, with what it runs and its code hashes. */
-+  migration?: { delegate?: string; running?: string[]; code_hashes?: string[] };
-+  tx?: Tx;
-+  typed_data?: TypedDataRef;
-+  /** Token and position contracts the wallet shows for the account. Entries that are not addresses are skipped. */
-+  holdings?: unknown[];
-+  /** Spenders the account approved. Entries that are not addresses are skipped. */
-+  approved?: unknown[];
++    chain_id?: number;
++    account: Account;
++    intent?: Intent;
++    /** The logic the account will run once its key is off, when that changes, with what it runs and its code hashes. */
++    migration?: {
++        delegate?: string;
++        running?: string[];
++        code_hashes?: string[];
++    };
++    tx?: Tx;
++    typed_data?: TypedDataRef;
++    /** Token and position contracts the wallet shows for the account. Entries that are not addresses are skipped. */
++    holdings?: unknown[];
++    /** Spenders the account approved. Entries that are not addresses are skipped. */
++    approved?: unknown[];
 +}
-+
 +export interface Finding {
-+  id: string;
-+  title: string;
-+  status: string;
-+  severity: string;
-+  category: string;
-+  category_name?: string;
-+  pattern: string;
-+  pattern_words?: string;
-+  /** Registry text written for the contract's team: show it labelled as such, never inside our sentences. */
-+  what_happens?: string;
-+  team_action?: string;
-+  impact?: string;
-+  address: string;
-+  project?: string;
-+  /** The deployer's contract name. */
-+  contract_name?: string;
-+  family?: string;
-+  copies: number;
-+  token?: boolean;
-+  /** The card's signed path is a token permit. */
-+  permit?: boolean;
-+  /** Nothing can replace the key the card's contract trusts. */
-+  key_fixed?: boolean;
-+  /** The card's logic takes other keys once the account adds them. */
-+  other_keys?: boolean;
-+  other_exit?: boolean;
-+  as_of?: string;
-+  depends_on?: string[];
-+  evidence: { level?: string; reviews: number; by: string[] };
++    id: string;
++    title: string;
++    status: string;
++    severity: string;
++    category: string;
++    category_name?: string;
++    pattern: string;
++    pattern_words?: string;
++    /** Registry text written for the contract's team: show it labelled as such, never inside our sentences. */
++    what_happens?: string;
++    team_action?: string;
++    impact?: string;
++    address: string;
++    project?: string;
++    /** The deployer's contract name. */
++    contract_name?: string;
++    family?: string;
++    copies: number;
++    token?: boolean;
++    /** The card's signed path is a token permit. */
++    permit?: boolean;
++    /** Nothing can replace the key the card's contract trusts. */
++    key_fixed?: boolean;
++    /** The card's logic takes other keys once the account adds them. */
++    other_keys?: boolean;
++    other_exit?: boolean;
++    as_of?: string;
++    depends_on?: string[];
++    evidence: {
++        level?: string;
++        reviews: number;
++        by: string[];
++    };
 +}
-+
 +export interface Alert {
-+  /** Stable across datasets: store a dismissal under it. */
-+  id: string;
-+  /** Changes when what the user saw changes: show a dismissed alert again on a new rev. */
-+  rev: string;
-+  level: Level;
-+  when: When;
-+  surface: Surface;
-+  /** Template id and parameters, for a wallet that words alerts itself. */
-+  template: string;
-+  params: Record<string, string>;
-+  headline: string;
-+  body: string;
-+  action: string;
-+  rule: string;
-+  relation: { context: string; via?: string; kind: Kind; role?: string; key: string };
-+  depends_on: string[];
-+  finding: string;
-+  also?: string[];
++    /** Stable across datasets: store a dismissal under it. */
++    id: string;
++    /** Changes when what the user saw changes: show a dismissed alert again on a new rev. */
++    rev: string;
++    level: Level;
++    when: When;
++    surface: Surface;
++    /** Template id and parameters, for a wallet that words alerts itself. */
++    template: string;
++    params: Record<string, string>;
++    headline: string;
++    body: string;
++    action: string;
++    rule: string;
++    relation: {
++        context: string;
++        via?: string;
++        kind: Kind;
++        role?: string;
++        key: string;
++    };
++    depends_on: string[];
++    finding: string;
++    also?: string[];
 +}
-+
 +export interface Report {
-+  schema: number;
-+  status: 'ok' | 'unsupported_chain';
-+  /** Only when status is ok. Never a positive state: `none` means no note, not "safe". */
-+  verdict?: 'none' | Level;
-+  dataset: { version: string; registry_commit: string; as_of: string };
-+  /** `skipped`: holdings, approvals or spenders of the request that were not addresses and were left out. */
-+  coverage: { as_of?: string; state_unknown: boolean; state: State; skipped?: number };
-+  alerts: Alert[];
-+  findings: Record<string, Finding>;
++    schema: number;
++    status: 'ok' | 'unsupported_chain';
++    /** Only when status is ok. Never a positive state: `none` means no note, not "safe". */
++    verdict?: 'none' | Level;
++    dataset: {
++        version: string;
++        registry_commit: string;
++        as_of: string;
++    };
++    /** `skipped`: holdings, approvals or spenders of the request that were not addresses and were left out. */
++    coverage: {
++        as_of?: string;
++        state_unknown: boolean;
++        state: State;
++        skipped?: number;
++    };
++    alerts: Alert[];
++    findings: Record<string, Finding>;
 +}
-+
 +export interface Unavailable {
-+  status: 'unavailable';
-+  reason: string;
-+  alerts: [];
++    status: 'unavailable';
++    reason: string;
++    alerts: [];
 +}
-+
 +export type Result = Report | Unavailable;
+diff --git a/src/background/service/pqReadiness/sdk/types.js b/src/background/service/pqReadiness/sdk/types.js
+new file mode 100644
+index 0000000..9c385bc
+--- /dev/null
++++ b/src/background/service/pqReadiness/sdk/types.js
+@@ -0,0 +1,2 @@
++/** The request and report of `spec/` (and of `src/model.rs`). */
++export {};
 diff --git a/src/ui/component/PQReadiness/index.tsx b/src/ui/component/PQReadiness/index.tsx
 new file mode 100644
-index 0000000..e5b31c1
+index 0000000..50c92be
 --- /dev/null
 +++ b/src/ui/component/PQReadiness/index.tsx
-@@ -0,0 +1,803 @@
+@@ -0,0 +1,1142 @@
 +// Quantum readiness notes in Rabby's UI: a strip on the dashboard, a row on signing screens, a drawer with the
 +// details, and a note on the EIP-7702 screen. Advisory only: nothing here gates a signature, and a failure here
 +// renders nothing rather than touching Rabby's own screens.
@@ -1243,21 +1418,34 @@ index 0000000..e5b31c1
 +import { Popup } from 'ui/component';
 +import { useWallet } from 'ui/utils';
 +import { useCurrentAccount } from '@/ui/hooks/backgroundState/useAccount';
++// A relative path: Rabby's `@/` alias resolves TypeScript files only, and the SDK is vendored as built JavaScript.
 +import {
 +  FOOTER,
 +  learnMoreUrl,
 +  provenance,
 +  REPORT_URL,
 +  whyText,
-+  type Alert,
-+  type Finding,
-+  type Report,
-+  type Result,
-+} from '@/background/service/pqReadiness/sdk';
++} from '../../../background/service/pqReadiness/sdk';
++import type {
++  Alert,
++  Finding,
++  Report,
++  Result,
++} from '../../../background/service/pqReadiness/sdk';
 +
 +// Colour by our level in Rabby's own palette (red, orange, blue): never its Safe green or Forbidden red, and always
 +// under our own atom mark and label, so a note never reads as Rabby's security verdict, which gates Sign.
-+const LEVEL_STYLE: Record<Alert['level'], { label: string; text: string; tint: string; solid: string; edge: string; line: string }> = {
++const LEVEL_STYLE: Record<
++  Alert['level'],
++  {
++    label: string;
++    text: string;
++    tint: string;
++    solid: string;
++    edge: string;
++    line: string;
++  }
++> = {
 +  critical: {
 +    label: 'Act first',
 +    text: 'text-r-red-default',
@@ -1339,7 +1527,9 @@ index 0000000..e5b31c1
 +      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
 +    </>
 +  ),
-+  wrench: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z" />,
++  wrench: (
++    <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4Z" />
++  ),
 +  coins: (
 +    <>
 +      <ellipse cx="9" cy="7" rx="6" ry="3" />
@@ -1375,14 +1565,24 @@ index 0000000..e5b31c1
 +      <path d="M6 7.5v9M18 9.5c0 4.5-6.5 3.5-11 7.5" />
 +    </>
 +  ),
-+  hourglass: <path d="M6 2h12M6 22h12M7 2v3a5 5 0 0 0 10 0V2M7 22v-3a5 5 0 0 1 10 0v3" />,
++  hourglass: (
++    <path d="M6 2h12M6 22h12M7 2v3a5 5 0 0 0 10 0V2M7 22v-3a5 5 0 0 1 10 0v3" />
++  ),
 +  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
 +  chevron: <path d="m9 18 6-6-6-6" />,
 +};
 +
 +type IconName = keyof typeof PATHS;
 +
-+const Icon = ({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) => (
++const Icon = ({
++  name,
++  size = 16,
++  className,
++}: {
++  name: IconName;
++  size?: number;
++  className?: string;
++}) => (
 +  <svg
 +    width={size}
 +    height={size}
@@ -1403,10 +1603,21 @@ index 0000000..e5b31c1
 +const iconOf = (a: Alert): IconName => {
 +  const t = a.template;
 +  if (t.includes('gas')) return 'gas';
-+  if (t.includes('permit') || t.startsWith('shortcut') || t.startsWith('approved') || t.includes('voided')) return 'pen';
++  if (
++    t.includes('permit') ||
++    t.startsWith('shortcut') ||
++    t.startsWith('approved') ||
++    t.includes('voided')
++  )
++    return 'pen';
 +  if (t.startsWith('own-key') || t.startsWith('new-delegate')) return 'link';
 +  if (t === 'fixer') return 'wrench';
-+  if (t.startsWith('party') || t.startsWith('self-signers') || t.startsWith('self-wallet')) return 'key';
++  if (
++    t.startsWith('party') ||
++    t.startsWith('self-signers') ||
++    t.startsWith('self-wallet')
++  )
++    return 'key';
 +  if (t.startsWith('own-signature') || t.startsWith('entry')) return 'lock';
 +  return 'atom';
 +};
@@ -1419,16 +1630,27 @@ index 0000000..e5b31c1
 +  { when: 'long-term', icon: 'hourglass', label: 'Long term' },
 +];
 +
-+const short = (a: string) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
++const short = (a: string) =>
++  a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a;
 +
 +/** A result with the wallet's own token symbols and whether the account's tokens could be read. */
-+type Labelled = Result & { labels?: Record<string, string>; holdingsUnchecked?: boolean };
-+type Shown = Report & { labels?: Record<string, string>; holdingsUnchecked?: boolean };
++type Labelled = Result & {
++  labels?: Record<string, string>;
++  holdingsUnchecked?: boolean;
++};
++type Shown = Report & {
++  labels?: Record<string, string>;
++  holdingsUnchecked?: boolean;
++};
 +
-+const ok = (r?: Labelled): Shown | undefined => (r && r.status === 'ok' ? (r as Shown) : undefined);
++const ok = (r?: Labelled): Shown | undefined =>
++  r && r.status === 'ok' ? (r as Shown) : undefined;
 +
 +/** Renders nothing when a note fails to render: Rabby's screen stays as it was. */
-+class Quiet extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
++class Quiet extends React.Component<
++  { children: React.ReactNode },
++  { failed: boolean }
++> {
 +  state = { failed: false };
 +
 +  static getDerivedStateFromError() {
@@ -1456,7 +1678,10 @@ index 0000000..e5b31c1
 +};
 +
 +/** The first `n` names and how many more. */
-+const upTo = (names: string[], n: number) => (names.length > n ? `${names.slice(0, n).join(', ')} and ${names.length - n} more` : names.join(', '));
++const upTo = (names: string[], n: number) =>
++  names.length > n
++    ? `${names.slice(0, n).join(', ')} and ${names.length - n} more`
++    : names.join(', ');
 +
 +type Node = { icon: IconName; label: string; sub?: string; you?: boolean };
 +
@@ -1464,60 +1689,130 @@ index 0000000..e5b31c1
 + * Who is tied to what, as nodes and the verbs between them: the picture of the SDK's `whyText`, which stays its
 + * spoken form (the picture's label). Through shared code the card is about another account: no project is named.
 + */
-+function picture(a: Alert, findings: Record<string, Finding>, labels?: Record<string, string>): { nodes: Node[]; verbs: string[] } {
++function picture(
++  a: Alert,
++  findings: Record<string, Finding>,
++  labels?: Record<string, string>
++): { nodes: Node[]; verbs: string[] } {
 +  const f = findings[a.finding];
 +  const r = a.relation;
 +  const own = f?.address || '';
 +  const you: Node = { icon: 'user', label: 'You', you: true };
 +  const contract = (address: string): Node =>
-+    f?.project && address === own ? { icon: 'cube', label: f.project, sub: short(address) } : { icon: 'cube', label: short(address) };
-+  const logic: Node = { icon: 'code', label: /^0x[0-9a-f]{64}$/.test(r.key) ? 'Listed code' : short(r.key) };
++    f?.project && address === own
++      ? { icon: 'cube', label: f.project, sub: short(address) }
++      : { icon: 'cube', label: short(address) };
++  const logic: Node = {
++    icon: 'code',
++    label: /^0x[0-9a-f]{64}$/.test(r.key) ? 'Listed code' : short(r.key),
++  };
 +  const tx: Node = { icon: 'send', label: 'This transaction' };
 +  const sig: Node = { icon: 'pen', label: 'This signature' };
 +  switch (r.context) {
 +    case 'self':
 +      if (r.kind === 'party') {
-+        if (r.role === 'fixer') return { nodes: [you, contract(own)], verbs: ['can change'] };
-+        if (r.role === 'recent') return { nodes: [you, contract(own)], verbs: ['signed its latest check'] };
-+        const role = r.role === 'member' ? 'a member' : r.role === 'owner' ? 'an owner' : 'a signer';
-+        return { nodes: [contract(own), { icon: 'key', label: 'Your key', you: true }], verbs: [`trusts as ${role}`] };
++        if (r.role === 'fixer')
++          return { nodes: [you, contract(own)], verbs: ['can change'] };
++        if (r.role === 'recent')
++          return {
++            nodes: [you, contract(own)],
++            verbs: ['signed its latest check'],
++          };
++        const role =
++          r.role === 'member'
++            ? 'a member'
++            : r.role === 'owner'
++            ? 'an owner'
++            : 'a signer';
++        return {
++          nodes: [contract(own), { icon: 'key', label: 'Your key', you: true }],
++          verbs: [`trusts as ${role}`],
++        };
 +      }
-+      return r.kind === 'runs' ? { nodes: [you, logic], verbs: ['runs'] } : { nodes: [], verbs: [] };
++      return r.kind === 'runs'
++        ? { nodes: [you, logic], verbs: ['runs'] }
++        : { nodes: [], verbs: [] };
 +    case 'delegate':
 +      return { nodes: [you, logic], verbs: ['runs'] };
 +    case 'new_delegate':
 +      return { nodes: [you, logic], verbs: ['would delegate to'] };
 +    case 'target':
-+      if (r.kind === 'component') return { nodes: [tx, { icon: 'cube', label: short(r.key) }, contract(own)], verbs: ['calls', 'relies on'] };
-+      return { nodes: [tx, contract(r.key)], verbs: [r.via === 'recipient' ? 'sends to' : 'calls'] };
++      if (r.kind === 'component')
++        return {
++          nodes: [tx, { icon: 'cube', label: short(r.key) }, contract(own)],
++          verbs: ['calls', 'relies on'],
++        };
++      return {
++        nodes: [tx, contract(r.key)],
++        verbs: [r.via === 'recipient' ? 'sends to' : 'calls'],
++      };
 +    case 'verifying':
 +      return { nodes: [sig, contract(r.key)], verbs: ['is for'] };
 +    case 'approved':
-+      if (r.via === 'message') return { nodes: [sig, contract(r.key)], verbs: ['lets it spend'] };
-+      return { nodes: [r.via ? tx : you, contract(r.key)], verbs: [r.via ? 'approves' : 'approved'] };
++      if (r.via === 'message')
++        return { nodes: [sig, contract(r.key)], verbs: ['lets it spend'] };
++      return {
++        nodes: [r.via ? tx : you, contract(r.key)],
++        verbs: [r.via ? 'approves' : 'approved'],
++      };
 +    case 'holding': {
 +      const symbol = labels?.[r.key.toLowerCase()];
-+      return { nodes: [you, { icon: 'coins', label: symbol || short(r.key), sub: symbol ? short(r.key) : undefined }], verbs: ['holds'] };
++      return {
++        nodes: [
++          you,
++          {
++            icon: 'coins',
++            label: symbol || short(r.key),
++            sub: symbol ? short(r.key) : undefined,
++          },
++        ],
++        verbs: ['holds'],
++      };
 +    }
 +    default:
 +      return { nodes: [], verbs: [] };
 +  }
 +}
 +
-+const Picture = ({ a, findings, labels }: { a: Alert; findings: Record<string, Finding>; labels?: Record<string, string> }) => {
++const Picture = ({
++  a,
++  findings,
++  labels,
++}: {
++  a: Alert;
++  findings: Record<string, Finding>;
++  labels?: Record<string, string>;
++}) => {
 +  const { nodes, verbs } = picture(a, findings, labels);
 +  const why = whyText(a, findings, labels);
-+  if (nodes.length < 2) return <div className="text-[12px] leading-[16px] text-r-neutral-foot py-[6px]">{why}</div>;
++  if (nodes.length < 2)
++    return (
++      <div className="text-[12px] leading-[16px] text-r-neutral-foot py-[6px]">
++        {why}
++      </div>
++    );
 +  const s = LEVEL_STYLE[a.level];
 +  return (
-+    <div role="img" aria-label={why} title={why} className="flex items-start py-[8px]">
++    <div
++      role="img"
++      aria-label={why}
++      title={why}
++      className="flex items-start py-[8px]"
++    >
 +      {nodes.map((n, i) => (
 +        <React.Fragment key={i}>
 +          {i > 0 && (
 +            <div className="flex-1 flex flex-col items-center pt-[3px] min-w-[40px]">
-+              <div className="text-[10px] leading-[12px] text-r-neutral-foot text-center mb-[3px]">{verbs[i - 1]}</div>
++              <div className="text-[10px] leading-[12px] text-r-neutral-foot text-center mb-[3px]">
++                {verbs[i - 1]}
++              </div>
 +              <div className={clsx('w-full flex items-center', s.text)}>
-+                <div className={clsx('flex-1 border-t-[2px] border-dashed', s.edge)} />
++                <div
++                  className={clsx(
++                    'flex-1 border-t-[2px] border-dashed',
++                    s.edge
++                  )}
++                />
 +                <Icon name="chevron" size={12} className="-ml-[4px]" />
 +              </div>
 +            </div>
@@ -1526,7 +1821,9 @@ index 0000000..e5b31c1
 +            <div
 +              className={clsx(
 +                'w-[36px] h-[36px] rounded-full flex items-center justify-center',
-+                n.you ? clsx(s.solid, 'text-white') : 'bg-r-neutral-card-2 text-r-neutral-title1'
++                n.you
++                  ? clsx(s.solid, 'text-white')
++                  : 'bg-r-neutral-card-2 text-r-neutral-title1'
 +              )}
 +            >
 +              <Icon name={n.icon} size={18} />
@@ -1534,12 +1831,18 @@ index 0000000..e5b31c1
 +            <div
 +              className={clsx(
 +                'mt-[4px] text-[11px] leading-[13px] font-medium text-r-neutral-title1 text-center',
-+                n.label.startsWith('0x') ? 'whitespace-nowrap' : 'break-words max-w-[72px]'
++                n.label.startsWith('0x')
++                  ? 'whitespace-nowrap'
++                  : 'break-words max-w-[72px]'
 +              )}
 +            >
 +              {n.label}
 +            </div>
-+            {n.sub && <div className="text-[10px] leading-[12px] text-r-neutral-foot">{n.sub}</div>}
++            {n.sub && (
++              <div className="text-[10px] leading-[12px] text-r-neutral-foot">
++                {n.sub}
++              </div>
++            )}
 +          </div>
 +        </React.Fragment>
 +      ))}
@@ -1551,16 +1854,29 @@ index 0000000..e5b31c1
 +const When = ({ a }: { a: Alert }) => {
 +  const s = LEVEL_STYLE[a.level];
 +  return (
-+    <div className="flex gap-[4px]" aria-label={`When it matters: ${WHEN_LABEL[a.when]}`}>
++    <div
++      className="flex gap-[4px]"
++      aria-label={`When it matters: ${WHEN_LABEL[a.when]}`}
++    >
 +      {WHEN_STOPS.map((w) => {
 +        const on = w.when === a.when;
 +        return (
 +          <div
 +            key={w.when}
-+            className={clsx('flex-1 flex flex-col items-center rounded-[6px] py-[5px] px-[2px]', on ? clsx(s.tint, s.text) : 'text-r-neutral-foot opacity-40')}
++            className={clsx(
++              'flex-1 flex flex-col items-center rounded-[6px] py-[5px] px-[2px]',
++              on ? clsx(s.tint, s.text) : 'text-r-neutral-foot opacity-40'
++            )}
 +          >
 +            <Icon name={w.icon} size={14} />
-+            <div className={clsx('mt-[2px] text-[10px] leading-[12px] text-center', on && 'font-medium')}>{w.label}</div>
++            <div
++              className={clsx(
++                'mt-[2px] text-[10px] leading-[12px] text-center',
++                on && 'font-medium'
++              )}
++            >
++              {w.label}
++            </div>
 +          </div>
 +        );
 +      })}
@@ -1574,7 +1890,13 @@ index 0000000..e5b31c1
 +    {LEVELS.map((l) => {
 +      const n = list.filter((a) => a.level === l).length;
 +      return n ? (
-+        <span key={l} className={clsx('min-w-[18px] h-[18px] px-[5px] rounded-full text-[11px] leading-[18px] font-medium text-white text-center', LEVEL_STYLE[l].solid)}>
++        <span
++          key={l}
++          className={clsx(
++            'min-w-[18px] h-[18px] px-[5px] rounded-full text-[11px] leading-[18px] font-medium text-white text-center',
++            LEVEL_STYLE[l].solid
++          )}
++        >
 +          {n}
 +        </span>
 +      ) : null;
@@ -1605,52 +1927,118 @@ index 0000000..e5b31c1
 +  const [details, setDetails] = useState(false);
 +  const s = LEVEL_STYLE[a.level];
 +  const others = (a.also || []).map((id) => findings[id]).filter(Boolean);
-+  const lists = a.template.startsWith('holding') || a.template.startsWith('party') || a.template === 'fixer' || a.template.startsWith('approved');
++  const lists =
++    a.template.startsWith('holding') ||
++    a.template.startsWith('party') ||
++    a.template === 'fixer' ||
++    a.template.startsWith('approved');
 +  // Through shared code the card is about another account that runs it: say so, and name no project for it.
 +  const shared = a.relation.kind === 'runs';
 +  return (
-+    <div className={clsx('rounded-[10px] mb-[8px] bg-r-neutral-card-1 border-l-[4px] overflow-hidden', s.edge, dismissed && 'opacity-60')}>
-+      <button type="button" aria-expanded={open} onClick={onToggle} className="w-full flex items-center gap-[10px] p-[12px] text-left">
-+        <span className={clsx('w-[34px] h-[34px] rounded-full flex items-center justify-center flex-shrink-0', s.tint, s.text)}>
++    <div
++      className={clsx(
++        'rounded-[10px] mb-[8px] bg-r-neutral-card-1 border-l-[4px] overflow-hidden',
++        s.edge,
++        dismissed && 'opacity-60'
++      )}
++    >
++      <button
++        type="button"
++        aria-expanded={open}
++        onClick={onToggle}
++        className="w-full flex items-center gap-[10px] p-[12px] text-left"
++      >
++        <span
++          className={clsx(
++            'w-[34px] h-[34px] rounded-full flex items-center justify-center flex-shrink-0',
++            s.tint,
++            s.text
++          )}
++        >
 +          <Icon name={iconOf(a)} size={18} />
 +        </span>
 +        <span className="flex-1 min-w-0">
-+          <span className={clsx('block text-[11px] leading-[14px] font-medium', s.text)}>{s.label}</span>
-+          <span className="block text-[14px] leading-[18px] font-medium text-r-neutral-title1">{a.headline}</span>
++          <span
++            className={clsx(
++              'block text-[11px] leading-[14px] font-medium',
++              s.text
++            )}
++          >
++            {s.label}
++          </span>
++          <span className="block text-[14px] leading-[18px] font-medium text-r-neutral-title1">
++            {a.headline}
++          </span>
 +        </span>
-+        <Icon name="chevron" size={16} className={clsx('text-r-neutral-foot transition-transform', open && 'rotate-90')} />
++        <Icon
++          name="chevron"
++          size={16}
++          className={clsx(
++            'text-r-neutral-foot transition-transform',
++            open && 'rotate-90'
++          )}
++        />
 +      </button>
 +      {open && (
 +        <div className="px-[12px] pb-[12px]">
 +          <Picture a={a} findings={findings} labels={labels} />
 +          <When a={a} />
-+          <div className={clsx('flex gap-[8px] mt-[10px] p-[10px] rounded-[8px]', s.tint)}>
++          <div
++            className={clsx(
++              'flex gap-[8px] mt-[10px] p-[10px] rounded-[8px]',
++              s.tint
++            )}
++          >
 +            <Icon name="arrow" size={16} className={clsx('mt-[1px]', s.text)} />
 +            <div>
-+              <div className="text-[11px] leading-[14px] font-medium text-r-neutral-foot">What you can do</div>
-+              <div className="text-[13px] leading-[17px] text-r-neutral-title1">{a.action}</div>
++              <div className="text-[11px] leading-[14px] font-medium text-r-neutral-foot">
++                What you can do
++              </div>
++              <div className="text-[13px] leading-[17px] text-r-neutral-title1">
++                {a.action}
++              </div>
 +            </div>
 +          </div>
 +          <div className="flex items-center justify-between mt-[8px]">
-+            <button type="button" className="text-[12px] text-r-blue-default font-medium" onClick={() => setDetails(!details)}>
++            <button
++              type="button"
++              className="text-[12px] text-r-blue-default font-medium"
++              onClick={() => setDetails(!details)}
++            >
 +              {details ? 'Fewer details' : 'More details'}
 +            </button>
 +            {onDismiss && !dismissed && (
-+              <button type="button" className="text-[12px] text-r-blue-default font-medium" onClick={() => onDismiss(a)}>
++              <button
++                type="button"
++                className="text-[12px] text-r-blue-default font-medium"
++                onClick={() => onDismiss(a)}
++              >
 +                Got it
 +              </button>
 +            )}
 +          </div>
 +          {details && (
 +            <div className="mt-[8px] text-[12px] leading-[16px] text-r-neutral-body">
-+              <div className="text-[13px] leading-[17px] mb-[6px]">{a.body}</div>
++              <div className="text-[13px] leading-[17px] mb-[6px]">
++                {a.body}
++              </div>
 +              {others.length > 0 && (
 +                <div className="text-r-neutral-foot mb-[6px]">
-+                  {lists ? 'Covers: ' : shared ? 'Other accounts in the registry that run this code: ' : 'Same issue in the registry also for: '}
++                  {lists
++                    ? 'Covers: '
++                    : shared
++                    ? 'Other accounts in the registry that run this code: '
++                    : 'Same issue in the registry also for: '}
 +                  {upTo(
 +                    (lists ? [f, ...others] : others)
 +                      .filter(Boolean)
-+                      .map((o) => (labels?.[o.address] ? named(o.address, labels) : o.project && !shared ? `${o.project} (${short(o.address)})` : short(o.address))),
++                      .map((o) =>
++                        labels?.[o.address]
++                          ? named(o.address, labels)
++                          : o.project && !shared
++                          ? `${o.project} (${short(o.address)})`
++                          : short(o.address)
++                      ),
 +                    6
 +                  )}
 +                </div>
@@ -1658,18 +2046,35 @@ index 0000000..e5b31c1
 +              {f && (
 +                <div className="p-[8px] rounded-[6px] bg-r-neutral-card-2">
 +                  <div className="text-r-neutral-foot mb-[2px]">
-+                    {shared ? `About another account that runs this code (${short(f.address)}), written for its team:` : "Registry text, written for the contract's team:"}
++                    {shared
++                      ? `About another account that runs this code (${short(
++                          f.address
++                        )}), written for its team:`
++                      : "Registry text, written for the contract's team:"}
 +                  </div>
-+                  <div className="font-medium text-r-neutral-title1 mb-[2px]">{f.title}</div>
-+                  {f.what_happens && <div className="mb-[4px]">{f.what_happens}</div>}
-+                  <a className="text-r-blue-default" href={learnMoreUrl(f)} target="_blank" rel="noopener noreferrer">
++                  <div className="font-medium text-r-neutral-title1 mb-[2px]">
++                    {f.title}
++                  </div>
++                  {f.what_happens && (
++                    <div className="mb-[4px]">{f.what_happens}</div>
++                  )}
++                  <a
++                    className="text-r-blue-default"
++                    href={learnMoreUrl(f)}
++                    target="_blank"
++                    rel="noopener noreferrer"
++                  >
 +                    Open in the registry (ethereum.github.io)
 +                  </a>
 +                </div>
 +              )}
 +            </div>
 +          )}
-+          {f && <div className="mt-[8px] text-[11px] leading-[14px] text-r-neutral-foot">{provenance(a, findings)}</div>}
++          {f && (
++            <div className="mt-[8px] text-[11px] leading-[14px] text-r-neutral-foot">
++              {provenance(a, findings)}
++            </div>
++          )}
 +        </div>
 +      )}
 +    </div>
@@ -1709,8 +2114,20 @@ index 0000000..e5b31c1
 +          {LEVELS.map((l) => {
 +            const n = live.filter((a) => a.level === l).length;
 +            return n ? (
-+              <span key={l} className={clsx('inline-flex items-center gap-[5px] h-[22px] px-[8px] rounded-full text-[12px] font-medium', LEVEL_STYLE[l].tint, LEVEL_STYLE[l].text)}>
-+                <span className={clsx('w-[6px] h-[6px] rounded-full', LEVEL_STYLE[l].solid)} />
++              <span
++                key={l}
++                className={clsx(
++                  'inline-flex items-center gap-[5px] h-[22px] px-[8px] rounded-full text-[12px] font-medium',
++                  LEVEL_STYLE[l].tint,
++                  LEVEL_STYLE[l].text
++                )}
++              >
++                <span
++                  className={clsx(
++                    'w-[6px] h-[6px] rounded-full',
++                    LEVEL_STYLE[l].solid
++                  )}
++                />
 +                {n} × {LEVEL_STYLE[l].label}
 +              </span>
 +            ) : null;
@@ -1720,14 +2137,17 @@ index 0000000..e5b31c1
 +      {live.map((a) => card(a))}
 +      {done.length > 0 && (
 +        <div className="mb-[8px]">
-+          <div className="text-[12px] font-medium text-r-neutral-foot uppercase mb-[6px]">Reviewed</div>
++          <div className="text-[12px] font-medium text-r-neutral-foot uppercase mb-[6px]">
++            Reviewed
++          </div>
 +          {done.map((a) => card(a, true))}
 +        </div>
 +      )}
 +      {report.alerts.length === 0 && (
 +        <div className="text-[13px] text-r-neutral-body mb-[8px]">
-+          No known issues in the registry for this, as of {report.dataset.as_of}. The registry does not cover every
-+          contract, so this is not a safety check.
++          No known issues in the registry for this, as of {report.dataset.as_of}
++          . The registry does not cover every contract, so this is not a safety
++          check.
 +        </div>
 +      )}
 +    </div>
@@ -1739,12 +2159,14 @@ index 0000000..e5b31c1
 +  <>
 +    {r.coverage.state_unknown && (
 +      <div className="text-[12px] leading-[16px] text-r-neutral-foot mb-[8px]">
-+        This account&apos;s code could not be read just now, so notes about its delegation and its tokens may be missing.
++        This account&apos;s code could not be read just now, so notes about its
++        delegation and its tokens may be missing.
 +      </div>
 +    )}
 +    {r.holdingsUnchecked && (
 +      <div className="text-[12px] leading-[16px] text-r-neutral-foot mb-[8px]">
-+        The tokens this account holds could not be read just now, so notes about them may be missing.
++        The tokens this account holds could not be read just now, so notes about
++        them may be missing.
 +      </div>
 +    )}
 +  </>
@@ -1753,7 +2175,12 @@ index 0000000..e5b31c1
 +const Footer = () => (
 +  <div className="text-[11px] leading-[15px] text-r-neutral-foot mt-[8px]">
 +    {FOOTER} Ethereum mainnet only. A note looks wrong?{' '}
-+    <a className="text-r-blue-default" href={REPORT_URL} target="_blank" rel="noopener noreferrer">
++    <a
++      className="text-r-blue-default"
++      href={REPORT_URL}
++      target="_blank"
++      rel="noopener noreferrer"
++    >
 +      Tell the registry
 +    </a>
 +    .
@@ -1779,14 +2206,20 @@ index 0000000..e5b31c1
 +}) => {
 +  const wallet = useWallet();
 +  const [showMigration, setShowMigration] = useState(false);
-+  const { data: migration, loading } = useRequest(() => wallet.pqCheckMigration(migrationFor!) as Promise<Labelled>, {
-+    ready: !!migrationFor && showMigration,
-+    refreshDeps: [migrationFor, showMigration],
-+  });
++  const { data: migration, loading } = useRequest(
++    () => wallet.pqCheckMigration(migrationFor!) as Promise<Labelled>,
++    {
++      ready: !!migrationFor && showMigration,
++      refreshDeps: [migrationFor, showMigration],
++    }
++  );
 +  const r = ok(report);
 +  const m = ok(migration);
 +  // A contract account has no key to turn off.
-+  const canMigrate = !!migrationFor && !!r && ['eoa', 'delegated', 'unknown'].includes(r.coverage?.state);
++  const canMigrate =
++    !!migrationFor &&
++    !!r &&
++    ['eoa', 'delegated', 'unknown'].includes(r.coverage?.state);
 +  return (
 +    <Popup
 +      visible={visible}
@@ -1809,11 +2242,18 @@ index 0000000..e5b31c1
 +        <>
 +          {r ? (
 +            <>
-+              <AlertList report={r} dismissed={dismissed} onDismiss={onDismiss} />
++              <AlertList
++                report={r}
++                dismissed={dismissed}
++                onDismiss={onDismiss}
++              />
 +              <Gaps r={r} />
 +            </>
 +          ) : (
-+            <div className="text-[13px] text-r-neutral-body">Could not check right now. Nothing else in your wallet is affected.</div>
++            <div className="text-[13px] text-r-neutral-body">
++              Could not check right now. Nothing else in your wallet is
++              affected.
++            </div>
 +          )}
 +          {canMigrate && (
 +            <button
@@ -1832,19 +2272,28 @@ index 0000000..e5b31c1
 +              <Icon name="keyoff" size={18} />
 +            </span>
 +            <div className="text-[12px] leading-[16px] text-r-neutral-foot">
-+              <span className="font-medium text-r-neutral-title1">Preview. </span>
-+              Turning the key off means this account stops signing with ECDSA and uses post-quantum authorisation. It is not
-+              possible on mainnet today, and EIP-8151 is a draft. This list is what would need doing first.
++              <span className="font-medium text-r-neutral-title1">
++                Preview.{' '}
++              </span>
++              Turning the key off means this account stops signing with ECDSA
++              and uses post-quantum authorisation. It is not possible on mainnet
++              today, and EIP-8151 is a draft. This list is what would need doing
++              first.
 +            </div>
 +          </div>
-+          {loading && <div className="text-[13px] text-r-neutral-body">Checking...</div>}
++          {loading && (
++            <div className="text-[13px] text-r-neutral-body">Checking...</div>
++          )}
 +          {m && (
 +            <>
 +              <AlertList report={m} />
 +              <Gaps r={m} />
 +            </>
 +          )}
-+          <button className="text-[12px] text-r-blue-default" onClick={() => setShowMigration(false)}>
++          <button
++            className="text-[12px] text-r-blue-default"
++            onClick={() => setShowMigration(false)}
++          >
 +            Back
 +          </button>
 +        </>
@@ -1868,19 +2317,26 @@ index 0000000..e5b31c1
 +  useEffect(() => {
 +    retries.current = 0;
 +  }, [address]);
-+  const { data: report, refresh } = useRequest(() => wallet.pqCheckAccount(address!) as Promise<Labelled>, {
-+    ready: !!address,
-+    refreshDeps: [address],
-+    onSuccess: (res) => {
-+      if (ok(res)?.coverage.state_unknown && retries.current++ < 3) setTimeout(refresh, 4000);
-+    },
-+  });
++  const { data: report, refresh } = useRequest(
++    () => wallet.pqCheckAccount(address!) as Promise<Labelled>,
++    {
++      ready: !!address,
++      refreshDeps: [address],
++      onSuccess: (res) => {
++        if (ok(res)?.coverage.state_unknown && retries.current++ < 3)
++          setTimeout(refresh, 4000);
++      },
++    }
++  );
 +  const { data: dismissed, refresh: refreshDismissed } = useRequest(
 +    () => wallet.pqGetDismissed(address!) as Promise<Record<string, string>>,
 +    { ready: !!address, refreshDeps: [address] }
 +  );
 +  const r = ok(report);
-+  const open = useMemo(() => (r ? r.alerts.filter((a) => dismissed?.[a.id] !== a.rev) : []), [r, dismissed]);
++  const open = useMemo(
++    () => (r ? r.alerts.filter((a) => dismissed?.[a.id] !== a.rev) : []),
++    [r, dismissed]
++  );
 +  const drawer = (
 +    <PQAlertDrawer
 +      visible={visible}
@@ -1901,12 +2357,22 @@ index 0000000..e5b31c1
 +  return (
 +    <>
 +      <div
-+        className={clsx('mx-[16px] mt-[10px] mb-[2px] px-[12px] py-[10px] rounded-[10px] cursor-pointer border', s.tint, s.line, className)}
++        className={clsx(
++          'mx-[16px] mt-[10px] mb-[2px] px-[12px] py-[10px] rounded-[10px] cursor-pointer border',
++          s.tint,
++          s.line,
++          className
++        )}
 +        onClick={() => setVisible(true)}
 +        data-testid="pq-account-banner"
 +      >
 +        <div className="flex items-center gap-[10px]">
-+          <span className={clsx('w-[30px] h-[30px] rounded-full flex items-center justify-center text-white flex-shrink-0', s.solid)}>
++          <span
++            className={clsx(
++              'w-[30px] h-[30px] rounded-full flex items-center justify-center text-white flex-shrink-0',
++              s.solid
++            )}
++          >
 +            <Icon name={iconOf(top)} size={17} />
 +          </span>
 +          <div className="flex-1 min-w-0">
@@ -1914,7 +2380,9 @@ index 0000000..e5b31c1
 +              <Icon name="atom" size={11} />
 +              Quantum readiness
 +            </div>
-+            <div className="text-[13px] leading-[17px] truncate text-r-neutral-title1 font-medium">{top.headline}</div>
++            <div className="text-[13px] leading-[17px] truncate text-r-neutral-title1 font-medium">
++              {top.headline}
++            </div>
 +          </div>
 +          <Counts list={open} />
 +          <Icon name="chevron" size={16} className="text-r-neutral-foot" />
@@ -1952,7 +2420,10 @@ index 0000000..e5b31c1
 +            authorizationList: raw?.authorizationList,
 +          })
 +        : wallet.pqCheckTypedData(from!, raw)) as Promise<Result>,
-+    { ready: !!from && chainId === 1, refreshDeps: [from, kind, raw?.to, raw?.data, chainId] }
++    {
++      ready: !!from && chainId === 1,
++      refreshDeps: [from, kind, raw?.to, raw?.data, chainId],
++    }
 +  );
 +  const r = ok(report);
 +  const alerts = r ? r.alerts.filter((a) => a.surface === 'signing') : [];
@@ -1963,12 +2434,21 @@ index 0000000..e5b31c1
 +  return (
 +    <>
 +      <div
-+        className={clsx('mt-[12px] px-[12px] py-[10px] rounded-[10px] cursor-pointer border', s.tint, s.line)}
++        className={clsx(
++          'mt-[12px] px-[12px] py-[10px] rounded-[10px] cursor-pointer border',
++          s.tint,
++          s.line
++        )}
 +        onClick={() => setVisible(true)}
 +        data-testid="pq-signing-row"
 +      >
 +        <div className="flex items-center gap-[10px]">
-+          <span className={clsx('w-[30px] h-[30px] rounded-full flex items-center justify-center text-white flex-shrink-0', s.solid)}>
++          <span
++            className={clsx(
++              'w-[30px] h-[30px] rounded-full flex items-center justify-center text-white flex-shrink-0',
++              s.solid
++            )}
++          >
 +            <Icon name={iconOf(top)} size={17} />
 +          </span>
 +          <div className="flex-1 min-w-0">
@@ -1976,13 +2456,20 @@ index 0000000..e5b31c1
 +              <Icon name="atom" size={11} />
 +              Quantum readiness · {WHEN_LABEL[top.when]}
 +            </div>
-+            <div className="text-[13px] leading-[17px] text-r-neutral-title1 font-medium">{top.headline}</div>
++            <div className="text-[13px] leading-[17px] text-r-neutral-title1 font-medium">
++              {top.headline}
++            </div>
 +          </div>
 +          {alerts.length > 1 && <Counts list={alerts} />}
 +          <Icon name="chevron" size={16} className="text-r-neutral-foot" />
 +        </div>
 +      </div>
-+      <PQAlertDrawer visible={visible} onClose={() => setVisible(false)} title="Quantum readiness" report={shown} />
++      <PQAlertDrawer
++        visible={visible}
++        onClose={() => setVisible(false)}
++        title="Quantum readiness"
++        report={shown}
++      />
 +    </>
 +  );
 +};
@@ -1993,14 +2480,23 @@ index 0000000..e5b31c1
 + * Nothing at all when the registry has nothing on it. */
 +const PQDelegationNoteInner = ({ tx }: { tx?: Record<string, any> }) => {
 +  const wallet = useWallet();
-+  const list: { address: string }[] = Array.isArray(tx?.authorizationList) ? tx!.authorizationList : [];
++  const list: { address: string }[] = Array.isArray(tx?.authorizationList)
++    ? tx!.authorizationList
++    : [];
 +  const mainnet = Number(tx?.chainId) === 1;
 +  const { data: report } = useRequest(
-+    () => wallet.pqCheckTransaction({ from: tx!.from, to: tx!.to, authorizationList: list }) as Promise<Result>,
++    () =>
++      wallet.pqCheckTransaction({
++        from: tx!.from,
++        to: tx!.to,
++        authorizationList: list,
++      }) as Promise<Result>,
 +    { ready: !!tx?.from && list.length > 0 && mainnet }
 +  );
 +  const r = ok(report);
-+  const alerts = r ? r.alerts.filter((a) => a.relation.context === 'new_delegate') : [];
++  const alerts = r
++    ? r.alerts.filter((a) => a.relation.context === 'new_delegate')
++    : [];
 +  useEffect(() => {
 +    if (!alerts.length) return;
 +    Browser.windows.getCurrent().then((w) => {
@@ -2009,15 +2505,31 @@ index 0000000..e5b31c1
 +  }, [alerts.length]);
 +  if (!alerts.length) return null;
 +  return (
-+    <div className="mx-[20px] mt-[12px] text-[13px] leading-[17px] text-r-neutral-body" data-testid="pq-delegation-note">
++    <div
++      className="mx-[20px] mt-[12px] text-[13px] leading-[17px] text-r-neutral-body"
++      data-testid="pq-delegation-note"
++    >
 +      <div className="text-r-neutral-foot text-[12px] mb-[6px]">
-+        The site asked to delegate this account to {list.map((x) => short(x.address)).join(', ')}.
++        The site asked to delegate this account to{' '}
++        {list.map((x) => short(x.address)).join(', ')}.
 +      </div>
 +      {alerts.map((a) => {
 +        const s = LEVEL_STYLE[a.level];
 +        return (
-+          <div key={a.id} className={clsx('flex gap-[10px] px-[10px] py-[10px] rounded-[8px] mb-[6px] border-l-[4px] text-left', s.tint, s.edge)}>
-+            <span className={clsx('w-[28px] h-[28px] rounded-full flex items-center justify-center text-white flex-shrink-0', s.solid)}>
++          <div
++            key={a.id}
++            className={clsx(
++              'flex gap-[10px] px-[10px] py-[10px] rounded-[8px] mb-[6px] border-l-[4px] text-left',
++              s.tint,
++              s.edge
++            )}
++          >
++            <span
++              className={clsx(
++                'w-[28px] h-[28px] rounded-full flex items-center justify-center text-white flex-shrink-0',
++                s.solid
++              )}
++            >
 +              <Icon name={iconOf(a)} size={16} />
 +            </span>
 +            <div>
@@ -2025,7 +2537,9 @@ index 0000000..e5b31c1
 +                <Icon name="atom" size={11} />
 +                Quantum readiness
 +              </div>
-+              <div className="font-medium text-r-neutral-title1">{a.headline}</div>
++              <div className="font-medium text-r-neutral-title1">
++                {a.headline}
++              </div>
 +              <div className="text-[12px] mt-[2px]">{a.action}</div>
 +            </div>
 +          </div>

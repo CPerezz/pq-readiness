@@ -1,6 +1,7 @@
 // Walks the Rabby demo end to end and saves a screenshot of every surface to demo/shots/.
-// Needs: the patched Rabby build (DIST), the snapshot server on :8787 and the demo dapp on :8788 (see README.md).
-// Run: bun demo/tour.mjs   (env: DIST, CHROME, OUT; a fresh profile and a throwaway key every run)
+// Needs the patched Rabby build, the snapshot server on :8787 and the demo dapp on :8788 (see README.md).
+// Run: DIST=<Rabby>/dist CHROME=<Chrome for Testing> bun tour.mjs   (OUT: where the screenshots go)
+// Every run uses a fresh browser profile and a throwaway key.
 import { chromium } from 'playwright-core';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -8,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const here = new URL('.', import.meta.url).pathname;
-const DIST = process.env.DIST ?? join(here, '../.work/rabby-dist');
+const DIST = process.env.DIST;
+if (!DIST) throw new Error('set DIST to the dist/ folder of the patched Rabby build (see README.md)');
 const OUT = process.env.OUT ?? join(here, 'shots');
 const PW = 'demo-password-1';
 const DAPP = 'http://127.0.0.1:8788/';
