@@ -32,3 +32,11 @@ contract-c448f7d8-fixed-signer
 paymentchannels-d60eea94-signature-rechecked
 ybusd-fa59075d-signed-shortcut-lost
 contract-215e278c-rotate-signer-before-migrating
+comp-c00e94cb-signed-shortcut-lost
+bonetoken-9813037e-signed-shortcut-lost
+walletsimple-bcdb686c-wallets-fixed-signers
+contract-59708733-owner-keys
+singletonpaymasterv7-c384a264-rotate-signer-before-migrating
+dvn-02041731-rotate-signer-before-migrating
+bridge-b323692b-rotate-signer-before-migrating
+uni-1f9840a8-signed-shortcut-lost

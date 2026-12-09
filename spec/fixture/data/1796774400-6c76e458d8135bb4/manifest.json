@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "version": "6c76e458d8135bb4",
+  "serial": 1796774400,
+  "built_at": "2026-12-09T00:00:00Z",
+  "expires_at": "2026-12-23T00:00:00Z",
+  "chain_id": 1,
+  "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+  "registry_as_of": "2026-12-09T01:13:59+01:00",
+  "layout": "snapshot",
+  "snapshot": {
+    "path": "snapshot.6c76e458d8135bb4.json",
+    "sha256": "6c76e458d8135bb4157fad31090b3275a4e7e10369d8796c5c204a265d1866c5",
+    "bytes": 98068
+  },
+  "changes": {
+    "eip-8151": {
+      "status": "draft"
+    }
+  },
+  "counts": {
+    "findings": 41,
+    "keys": 133,
+    "links.component": 50,
+    "links.contract": 40,
+    "links.party": 47,
+    "links.runs": 16,
+    "party.fixer": 11,
+    "party.member": 9,
+    "party.owner": 15,
+    "party.recent": 1,
+    "party.signer": 11,
+    "variant_sets": 30
+  },
+  "inputs": {
+    "families_sha256": "7bbc99c42f98348d4ff432f2c793cf0e4767cba3f9ff7a3ce6fe83638075c542",
+    "links_sha256": "7bb4ded02301e37521f48df8c4eaba01a8b7204484b9092016c35b12c4c464f4",
+    "rules_sha256": "8d19a46dd6b53340dd929968bfba3c60df318cacd1d3dbfb58657518af77005b",
+    "rules_version": "2026-12-09.5"
+  }
+}

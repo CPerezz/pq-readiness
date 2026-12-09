@@ -103,7 +103,7 @@ export function clip(s: string, n: number): string {
   return c.length <= n ? s : c.slice(0, n - 3).join('') + '...';
 }
 
-const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', fixer: 'admin' };
+const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', recent: 'signer', fixer: 'admin' };
 
 /** `{category}` in our words, never the card's (as in compose.rs). */
 const CATEGORY_WORDS: Record<string, string> = {
@@ -187,9 +187,15 @@ function subjects(req: CheckRequest, state: string, delegate: string | undefined
   };
   const out: Subject[] = [{ context: 'self', key: addr('account.address', req.account.address) }];
   const runsCtx = state === 'delegated' || state === 'key-off' ? 'delegate' : 'self';
-  const dest = intent === 'migrate' ? req.migration?.delegate : undefined;
-  if (dest != null) {
-    out.push({ context: 'delegate', key: addr('migration.delegate', dest) });
+  const m = intent === 'migrate' && req.migration?.delegate != null ? req.migration : undefined;
+  if (m) {
+    out.push({ context: 'delegate', key: addr('migration.delegate', m.delegate) });
+    for (const r of m.running ?? []) out.push({ context: 'delegate', key: addr('migration.running[]', r) });
+    for (const h of m.code_hashes ?? []) {
+      const x = String(h).toLowerCase();
+      if (!HASH.test(x)) throw new BadRequest(`migration.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
+      out.push({ context: 'delegate', key: x });
+    }
   } else {
     if (delegate != null) out.push({ context: 'delegate', key: addr('account.delegate', delegate) });
     for (const r of req.account.running ?? []) out.push({ context: runsCtx, key: addr('account.running[]', r) });
@@ -274,7 +280,7 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
     const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, categoryWords(f.category), f.as_of ?? '', items.length);
     for (const it of items) findings[it.f.id] = it.f;
     alerts.push({
-      id: `${f.id}:${sub.context}`,
+      id: `${f.id}:${sub.context}:${surface(sub.context, intent)}`,
       rev: (await sha256(revInput(v, f, items.map((x) => x.f.id)))).slice(0, 12),
       level: v.level,
       when: v.when,

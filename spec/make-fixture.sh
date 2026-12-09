@@ -18,6 +18,6 @@ fams=$(sqlite3 "$out/registry.db" "SELECT DISTINCT family FROM finding WHERE fam
 export SOURCE_DATE_EPOCH=1796774400   # 2026-12-09T00:00:00Z
 cargo run -q -- build --registry-db "$out/registry.db" --rules rules.toml --out "$out/data" --families "$out/code_family.csv.gz" --links links.tsv > /dev/null
 r=$(ls "$out/data" | grep -v current)
-cargo run -q -- publish --data "$out/data" --release "$r" --sign-key spec/test-signing.key --pubkey "$(cat spec/test-signing.pub)" --ack
+cargo run -q -- publish --data "$out/data" --release "$r" --sign-key spec/test-signing.key --pubkey "$(cat spec/test-signing.pub)" --ack --allow-stale
 rm -f "$out/data/$r/diff.json" "$out/data/$r/diff.tsv"
 echo "fixture release $r"

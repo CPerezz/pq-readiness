@@ -28,21 +28,21 @@ export interface Tx {
 export interface TypedDataRef {
   verifying_contract?: string;
   /** Spenders and operators the signature names (fields `spender`, `operator`). */
-  addresses?: string[];
+  addresses?: unknown[];
 }
 
 export interface CheckRequest {
   chain_id?: number;
   account: Account;
   intent?: Intent;
-  /** The logic the account will run once its key is off, when that changes. */
-  migration?: { delegate?: string };
+  /** The logic the account will run once its key is off, when that changes, with what it runs and its code hashes. */
+  migration?: { delegate?: string; running?: string[]; code_hashes?: string[] };
   tx?: Tx;
   typed_data?: TypedDataRef;
-  /** Token and position contracts the wallet shows for the account. */
-  holdings?: string[];
-  /** Spenders the account approved. */
-  approved?: string[];
+  /** Token and position contracts the wallet shows for the account. Entries that are not addresses are skipped. */
+  holdings?: unknown[];
+  /** Spenders the account approved. Entries that are not addresses are skipped. */
+  approved?: unknown[];
 }
 
 export interface Finding {
@@ -65,6 +65,8 @@ export interface Finding {
   family?: string;
   copies: number;
   token?: boolean;
+  /** The card's signed path is a token permit. */
+  permit?: boolean;
   /** Nothing can replace the key the card's contract trusts. */
   key_fixed?: boolean;
   as_of?: string;

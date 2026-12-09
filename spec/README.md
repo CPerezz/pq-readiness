@@ -1,0 +1,59 @@
+# The decision, for any language
+
+`src/compose.rs` and `sdk/src/lookup.ts` implement the same procedure; `vectors.json` holds the reports both must
+give on the fixture (`fixture/data/current/`). A wallet in another language implements this page and passes the
+vectors. Types: `src/model.rs` (request, report, snapshot).
+
+## Getting the snapshot
+
+1. Fetch `/v1/manifest.signed.json`: `{ "manifest": "<text>", "sig": "<hex>" }`. Verify the Ed25519 signature over
+   the exact UTF-8 bytes of `manifest` with any pinned public key.
+2. Parse the manifest. Refuse it when `schema != 1`, `layout != "snapshot"`, `serial` is lower than the highest
+   serial seen before, or `expires_at` is not in the future.
+3. Fetch `/v1/data/<manifest.snapshot.path>`; refuse it unless its SHA-256 is `manifest.snapshot.sha256`.
+4. Keep both; answer from them until a newer manifest verifies or the manifest expires (then answer
+   "unavailable"). Refresh once a day; after a failure, wait (5 minutes, doubling) before trying again.
+
+## Deciding one request
+
+1. **State.** `account.state` if given; else from `account.code`: `0x` is `eoa`; the first of
+   `snapshot.indicators` whose `prefix` starts the code and whose `len` is the code's length gives the state (and,
+   with `delegate`, the delegate is the 20 bytes after the 3-byte prefix); other code is `contract`. No code and no
+   state: `delegated` if `account.delegate` is given, else `unknown`.
+2. **Intent.** `intent` if given; else `transact` with `tx`, `sign` with `typed_data`, else `view`.
+3. **Subjects** (key, context), all lowercase:
+   - the account: `self`;
+   - in `migrate` with `migration.delegate`: that address as `delegate`, and nothing else the account runs;
+     otherwise the delegate as `delegate`, and each of `account.running` and `account.code_hashes` as `delegate`
+     when the state is `delegated` or `key-off`, else as `self`;
+   - `tx.to`: `target`; addresses decoded from `tx.data` (`approve`, `increaseAllowance`, Permit2 `approve`:
+     spender; `setApprovalForAll`: operator; transfers: recipient): spenders and operators `approved`, recipients
+     `target`; each `tx.authorization_list[].address`: `new_delegate`;
+   - `typed_data.verifying_contract`: `verifying`; each `typed_data.addresses` (the message's `spender` and
+     `operator` fields): `approved`;
+   - each of `holdings`: `holding`; each of `approved`: `approved`.
+   A malformed required field (account, delegate, running, code hashes, `tx.to`, `tx.data`, the verifying
+   contract) rejects the request. A malformed holding, approval or typed-data spender is skipped and counted in
+   `coverage.skipped`. More than 200 subjects reject the request.
+4. **Matches.** For each subject, each relation in `snapshot.relations[key]`: the first variant of
+   `snapshot.variants[rel.v]` whose `contexts`, `states` and `intents` contain the subject's context, the state and
+   the intent. Keep one match per finding: the lowest level rank (critical, warning, info), then the context first
+   in this order: delegate, self, new_delegate, target, verifying, approved, holding.
+5. **Same pattern.** Drop a `runs` match when a `contract` match in context `self` or `delegate` has a finding of the
+   same pattern.
+6. **Fold.** Group matches by (level, template, when, context, and the key unless the template has `fold`). In a
+   group, order findings by severity (CRITICAL first) then id; the first speaks, the others go in `also`.
+7. **Words.** Parameters of the speaking finding: `name` (its project, else "the contract"; at most 32
+   characters), `Name` (its project, else "The contract"), `contract` and `key` (short addresses, `0x1234...abcd`),
+   `role` (signer, owner, committee member, admin; else "key"), `note` (else "dependency"), `category` (fixed words
+   per category, in `compose.rs`), `date` (the card's `as_of`), `count` (the group's size). With more than one
+   finding, use `headline_many`, `body_many`, `action_many` when the template has them. Fill `{param}` in one pass and
+   collapse whitespace.
+8. **Ids.** `id` is `<finding>:<context>`; `rev` is the first 12 hex digits of the SHA-256 of
+   `level|when|template|finding id|severity|status|title|what_happens|team_action|<ids of the group, comma-joined>`.
+9. **Order.** By level, then severity, then finding id. `verdict` is the first alert's level, else `none` (never a
+   positive state). `surface`: `migration` in `migrate`; `signing` for target, verifying, approved and new_delegate
+   outside `view`; else `account`.
+
+Drop any alert whose level, time frame or surface you do not know. `chain_id` other than the snapshot's gives
+`unsupported_chain` with no alerts.

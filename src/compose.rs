@@ -81,6 +81,7 @@ fn role_word(r: Option<&str>) -> &'static str {
         Some("signer") => "signer",
         Some("owner") => "owner",
         Some("member") => "committee member",
+        Some("recent") => "signer",
         Some("fixer") => "admin",
         _ => "key",
     }
@@ -155,12 +156,10 @@ fn intent_of(req: &CheckRequest) -> Result<&'static str, String> {
 /// out because they are not addresses.
 fn subjects(req: &CheckRequest, state: &str, delegate: Option<&str>, intent: &str) -> Result<(Vec<Subject>, u32), String> {
     let mut skipped = 0;
-    let mut optional = |out: &mut Vec<Subject>, context: &'static str, via: Option<&'static str>, v: &str| {
-        let v = v.to_ascii_lowercase();
-        if is_address(&v) {
-            out.push(Subject { context, via, key: v });
-        } else {
-            skipped += 1;
+    let mut optional = |out: &mut Vec<Subject>, context: &'static str, via: Option<&'static str>, v: &serde_json::Value| {
+        match v.as_str().map(str::to_ascii_lowercase).filter(|v| is_address(v)) {
+            Some(key) => out.push(Subject { context, via, key }),
+            None => skipped += 1,
         }
     };
     let addr = |field: &str, v: &str| -> Result<String, String> {
@@ -170,9 +169,19 @@ fn subjects(req: &CheckRequest, state: &str, delegate: Option<&str>, intent: &st
     let mut out = vec![Subject { context: "self", via: None, key: addr("account.address", &req.account.address)? }];
     // What the account runs: its delegate's code for a delegated or key-off account, else its own.
     let runs_ctx = if matches!(state, "delegated" | "key-off") { "delegate" } else { "self" };
-    let destination = req.migration.as_ref().and_then(|m| m.delegate.as_deref()).filter(|_| intent == "migrate");
-    if let Some(d) = destination {
-        out.push(Subject { context: "delegate", via: None, key: addr("migration.delegate", d)? });
+    let destination = req.migration.as_ref().filter(|m| m.delegate.is_some() && intent == "migrate");
+    if let Some(m) = destination {
+        out.push(Subject { context: "delegate", via: None, key: addr("migration.delegate", m.delegate.as_deref().unwrap_or(""))? });
+        for r in &m.running {
+            out.push(Subject { context: "delegate", via: None, key: addr("migration.running[]", r)? });
+        }
+        for h in &m.code_hashes {
+            let h = h.to_ascii_lowercase();
+            if !is_hash(&h) {
+                return Err(format!("migration.code_hashes[]: {h:?} is not a 32-byte hash"));
+            }
+            out.push(Subject { context: "delegate", via: None, key: h });
+        }
     } else {
         if let Some(d) = delegate {
             out.push(Subject { context: "delegate", via: None, key: addr("account.delegate", d)? });
@@ -309,7 +318,7 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
             findings.insert(g.id.clone(), (*g).clone());
         }
         alerts.push(Alert {
-            id: format!("{}:{}", f.id, sub.context),
+            id: format!("{}:{}:{}", f.id, sub.context, surface(sub.context, intent)),
             rev: sha256_hex(rev_input(v, f, &items.iter().map(|x| x.0.id.as_str()).collect::<Vec<_>>()).as_bytes())[..12].to_string(),
             level: v.level.clone(),
             when: v.when.clone(),

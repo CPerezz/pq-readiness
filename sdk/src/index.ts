@@ -12,7 +12,7 @@
  * Zero dependencies. No call throws; every call resolves within `timeoutMs` with a report or `unavailable`.
  */
 import { BadRequest, decide, type Indicator, type Snapshot } from './lookup';
-import type { Account, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
+import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
 
 export * from './types';
 export { addressArgs, decide, type Snapshot } from './lookup';
@@ -26,6 +26,26 @@ export const REGISTRY_ORIGIN = 'https://ethereum.github.io/pq-chain-analysis/';
 
 export function learnMoreUrl(f: Pick<Finding, 'address'>, origin: string = REGISTRY_ORIGIN): string {
   return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
+}
+
+/** Where a user reports a note that looks wrong: the registry's public issues. */
+export const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
+
+/**
+ * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
+ * date and the review, never the registry's severity, which rates the contract for its team, not the user.
+ */
+export function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<string, Finding>): string {
+  const cards = [a.finding, ...(a.also ?? [])].map((id) => findings[id]).filter((f): f is Finding => !!f);
+  if (!cards.length) return '';
+  const dates = [...new Set(cards.map((f) => f.as_of).filter(Boolean))].sort();
+  const unreviewed = cards.filter((f) => !(f.evidence?.reviews > 0)).length;
+  const ai = cards.some((f) => f.evidence?.by?.includes('ai-assisted'));
+  const state = dates.length ? `State of ${dates[dates.length - 1]}` : 'State date unknown';
+  const made = ai ? 'written with AI assistance' : 'written by the registry';
+  const review =
+    unreviewed === 0 ? 'reviewed' : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
+  return `${state}, ${made}, ${review}.`;
 }
 
 export interface Storage {
@@ -76,8 +96,9 @@ export interface Client {
   checkAccounts(accounts: Account[], o?: Extra): Promise<Result[]>;
   checkTransaction(account: Account, tx: Tx, o?: Extra): Promise<Result>;
   checkTypedData(account: Account, typedData: unknown, o?: Extra): Promise<Result>;
-  /** The wallet's own "turn the key off" flow. `destination`: the logic the account will run, when it changes. */
-  checkMigration(account: Account, o?: Extra & { destination?: string }): Promise<Result>;
+  /** The wallet's own "turn the key off" flow. `destination`: the logic the account will run, when it changes;
+   * pass what `resolve` read for it, so a copy or a proxy of that logic is found too. */
+  checkMigration(account: Account, o?: Extra & { destination?: string | Account }): Promise<Result>;
   refresh(): Promise<void>;
   status(): { version?: string; serial?: number; expires_at?: string; error?: string };
 }
@@ -94,6 +115,8 @@ const SURFACES: Surface[] = ['account', 'signing', 'migration'];
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 /** The first retry after a failed refresh; each further failure doubles it, up to `refreshMs`. */
 const RETRY_MS = 300_000;
+/** Upper bound of one refresh (manifest, snapshot, storage), so a stuck one never blocks the next. */
+const REFRESH_MS = 90_000;
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s: string) => {
   const h = s.trim().replace(/^0x/, '');
@@ -266,9 +289,16 @@ class HttpError extends Error {
 }
 
 async function get(f: typeof fetch, url: string, ms: number, init?: RequestInit): Promise<Response> {
-  const r = await f(url, { ...init, signal: AbortSignal.timeout(Math.max(1, ms)) });
-  if (!r.ok) throw new HttpError(`${url}: ${r.status}`, r.status);
-  return r;
+  // AbortController rather than AbortSignal.timeout, which some runtimes (React Native) lack.
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), Math.max(1, ms));
+  try {
+    const r = await f(url, { ...init, signal: ctl.signal });
+    if (!r.ok) throw new HttpError(`${url}: ${r.status}`, r.status);
+    return r;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const join = (base: string, path: string) => base.replace(/\/+$/, '') + path;
@@ -295,17 +325,18 @@ export function createClient(o: ClientOptions): Client {
   let failures = 0;
   let retryAt = 0;
 
-  /** Accepts an envelope (`{ manifest, sig }`) only when it is signed by a pinned key (unless allowed otherwise),
-   * its manifest not older than one seen and not expired. */
+  /** Accepts an envelope (`{ manifest, sigs: [{ key, sig }] }`) only when a pinned key signed it (unless allowed
+   * otherwise), its manifest not older than one seen and not expired. */
   async function accept(envelopeText: string, seenSerial: number): Promise<Manifest> {
     const env: unknown = JSON.parse(envelopeText);
     const text = env && typeof env === 'object' ? (env as Record<string, unknown>).manifest : undefined;
-    const sig = env && typeof env === 'object' ? (env as Record<string, unknown>).sig : undefined;
+    const sigs = env && typeof env === 'object' ? (env as Record<string, unknown>).sigs : undefined;
     if (typeof text !== 'string') throw new Error('not a signed manifest');
     if (keys.length) {
       const bytes = new TextEncoder().encode(text);
-      const ok = typeof sig === 'string' && (await Promise.all(keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)))).some(Boolean);
-      if (!ok) throw new Error('manifest signature does not verify');
+      const list = (Array.isArray(sigs) ? sigs : []).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>).sig : undefined)).filter((x): x is string => typeof x === 'string');
+      const tries = list.flatMap((sig) => keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)));
+      if (!(await Promise.all(tries)).some(Boolean)) throw new Error('manifest signature does not verify');
     } else if (!o.allowUnsigned) {
       throw new Error('no public key to check the dataset against (set publicKeys, or allowUnsigned for development)');
     }
@@ -339,10 +370,11 @@ export function createClient(o: ClientOptions): Client {
   }
 
   async function doRefresh(): Promise<void> {
-    const seen = Math.max(loaded?.manifest.serial ?? 0, Number((await o.storage?.get('pqr.serial')) ?? 0) || 0);
+    const stored = o.storage ? await within(o.storage.get('pqr.serial'), 2000, undefined) : undefined;
+    const seen = Math.max(loaded?.manifest.serial ?? 0, Number(stored ?? 0) || 0);
     const env = await (await get(f, join(o.base, '/v1/manifest.signed.json'), 10_000)).text();
     const m = await accept(env, seen);
-    if (loaded && loaded.manifest.version === m.version) {
+    if (loaded && loaded.manifest.snapshot.sha256 === m.snapshot.sha256) {
       loaded = { ...loaded, manifest: m, checkedAt: now() };
     } else {
       const st = await (await get(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60_000)).text();
@@ -356,8 +388,17 @@ export function createClient(o: ClientOptions): Client {
     failures = 0;
   }
 
+  /** Brings the snapshot up to date: the stored one first, then the network when it is due (and not backing off
+   * from a failure). Calling it at every wake-up costs nothing while the stored snapshot is fresh. */
   function refresh(): Promise<void> {
-    refreshing ??= doRefresh()
+    refreshing ??= fromStorage()
+      .then(() => {
+        if (loaded && now() - loaded.checkedAt <= refreshMs) return;
+        if (now() < retryAt) return;
+        return within(doRefresh().then(() => true), REFRESH_MS, false).then((done) => {
+          if (!done) throw new Error('refresh timed out');
+        });
+      })
       .catch((e: unknown) => {
         lastError = message(e);
         failures++;
@@ -373,7 +414,7 @@ export function createClient(o: ClientOptions): Client {
   async function current(deadline: number): Promise<Loaded | undefined> {
     if (!loaded) await within(fromStorage(), deadline - now(), undefined);
     const due = !loaded || now() - loaded.checkedAt > refreshMs;
-    if (due && (now() >= retryAt || !loaded)) {
+    if (due && now() >= retryAt) {
       const r = refresh();
       if (!loaded) await within(r, deadline - now(), undefined);
     }
@@ -418,8 +459,11 @@ export function createClient(o: ClientOptions): Client {
     checkAccounts: (accounts, x) => Promise.all(accounts.map((account) => check({ chain_id: x?.chainId, account, intent: 'view', holdings: x?.holdings, approved: x?.approved }))),
     checkTransaction: (account, tx, x) => check({ chain_id: x?.chainId, account, intent: 'transact', tx, holdings: x?.holdings }),
     checkTypedData: (account, typedData, x) => check({ chain_id: x?.chainId, account, intent: 'sign', typed_data: typedDataRef(typedData, account.address) }),
-    checkMigration: (account, x) =>
-      check({ chain_id: x?.chainId, account, intent: 'migrate', holdings: x?.holdings, approved: x?.approved, ...(x?.destination ? { migration: { delegate: x.destination } } : {}) }),
+    checkMigration: (account, x) => {
+      const d = x?.destination;
+      const migration = typeof d === 'string' ? { delegate: d } : d ? { delegate: d.address, running: d.running, code_hashes: d.code_hashes } : undefined;
+      return check({ chain_id: x?.chainId, account, intent: 'migrate', holdings: x?.holdings, approved: x?.approved, ...(migration ? { migration } : {}) });
+    },
     refresh,
     status: () => ({ version: loaded?.manifest.version, serial: loaded?.manifest.serial, expires_at: loaded?.manifest.expires_at, error: lastError }),
   };

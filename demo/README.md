@@ -42,9 +42,9 @@ change, against Rabby `0ed467e`:
 
 | Account or request | What Rabby shows |
 |---|---|
-| vitalik.eth (EIP-7702 to Ambire's logic) | strip: DAI and USDe accept permits signed by the old key; keep the delegation as it is. Key-off preview: move those balances first; this logic would lock the account |
+| vitalik.eth (EIP-7702 to Ambire's logic) | strip: keep the delegation as it is. Key-off preview: this logic would lock the account; move the balances of the tokens whose permits the old key could still sign first |
 | Trust Wallet account (EIP-7702) | strip: keep the delegation; preview: this logic would lock the account with the key off |
-| Orderly swap signer | strip: a contract trusts this key; preview: replace it at Orderly first |
+| Orderly swap signer | strip: a contract trusts this key; preview: have it replaced at Orderly first |
 | EF DeFi multisig (Safe, ECDSA owners) | strip: its owners sign with keys a quantum computer could forge (long term, nothing to do today); no key-off preview, a contract has no key |
 | Fixed-gas wallet | strip: would stop working if EIP-8151 activates (a draft) |
 | A deposit into 0xbow Privacy Pools or a Tornado Cash pool | a row on the signing screen: its verifiers cannot be replaced; plan to withdraw |

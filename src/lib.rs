@@ -14,6 +14,11 @@ pub fn now_secs() -> i64 {
         .unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0))
 }
 
+/// Seconds since the epoch by the system clock, whatever `SOURCE_DATE_EPOCH` says: for expiry decisions.
+pub fn real_now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
 /// `secs` as `YYYY-MM-DDTHH:MM:SSZ` (UTC). Strings of this form sort as the times they name.
 pub fn rfc3339(secs: i64) -> String {
     let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));

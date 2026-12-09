@@ -40,7 +40,10 @@ pub struct Finding {
     /// The card's contract is a token (its checks read its supply or symbol, or its issue is a permit).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub token: bool,
-    /// Nothing can replace the key the card's contract trusts (its issue is a fixed signer).
+    /// The card's signed path is a token permit (not a vote delegation or a relayed call).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub permit: bool,
+    /// Nothing can replace the key the card's contract trusts (a fixed signer, a wallet whose signers cannot change).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub key_fixed: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -221,6 +224,11 @@ pub struct Migration {
     /// The logic the account will run once its key is off, when it changes.
     #[serde(default)]
     pub delegate: Option<String>,
+    /// What that logic runs (its implementation) and its code hashes, as `resolve` reads them.
+    #[serde(default, deserialize_with = "nullable", skip_serializing_if = "Vec::is_empty")]
+    pub running: Vec<String>,
+    #[serde(default, deserialize_with = "nullable", skip_serializing_if = "Vec::is_empty")]
+    pub code_hashes: Vec<String>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
@@ -242,9 +250,10 @@ pub struct Authorization {
 pub struct TypedData {
     #[serde(default)]
     pub verifying_contract: Option<String>,
-    /// Spenders and operators the signature names (fields `spender`, `operator`).
+    /// Spenders and operators the signature names (fields `spender`, `operator`). Entries that are not addresses
+    /// are skipped, as in the SDK.
     #[serde(default, deserialize_with = "nullable")]
-    pub addresses: Vec<String>,
+    pub addresses: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, Default)]
@@ -261,12 +270,12 @@ pub struct CheckRequest {
     pub tx: Option<Tx>,
     #[serde(default)]
     pub typed_data: Option<TypedData>,
-    /// Token and position contracts the wallet shows for the account.
+    /// Token and position contracts the wallet shows for the account. Entries that are not addresses are skipped.
     #[serde(default, deserialize_with = "nullable")]
-    pub holdings: Vec<String>,
-    /// Spenders the account has approved.
+    pub holdings: Vec<serde_json::Value>,
+    /// Spenders the account has approved. Entries that are not addresses are skipped.
     #[serde(default, deserialize_with = "nullable")]
-    pub approved: Vec<String>,
+    pub approved: Vec<serde_json::Value>,
 }
 
 fn mainnet() -> u64 {

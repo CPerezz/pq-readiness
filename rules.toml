@@ -6,13 +6,16 @@
 #
 #   kind      contract (the card's own contract), runs (the code the card's contract runs: a delegate, an
 #             implementation, a code hash of its family), party (an account the card's checks name; role signer,
-#             owner, member or fixer), component (a contract that relies on the card's contract)
+#             owner, member, recent (the signer of the latest signature check on record: a past transaction, not
+#             the contract's state) or fixer), component (a contract that relies on the card's contract)
 #   context   self (the account itself), delegate (the logic it runs, or will run after turning its key off),
 #             new_delegate (an EIP-7702 authorization being signed), target (the contract a transaction calls, or a
 #             recipient), verifying (the contract a typed-data signature is for), approved (a spender or operator it
 #             approves or approved, or an address a signature names), holding (a token or position it holds)
 #   token     true for a card whose contract is a token, false for any other
-#   key_fixed true for a card whose contract trusts a key nothing can replace (a fixed signer)
+#   key_fixed true for a card whose contract trusts a key nothing can replace (a fixed signer, a wallet whose
+#             signers cannot change)
+#   permit    true for a card whose signed path is a token permit (not a vote delegation or a relayed call)
 #   state     eoa, delegated (0xef0100), key-off (0xef0101, EIP-7851), keyed (set-key), contract, unknown
 #   intent    view, transact, sign, migrate (the wallet's own "turn the key off" flow)
 #
@@ -25,7 +28,7 @@
 # never a deployer's contract name, never a link, never a request to sign or send. "Turn the key off" is the step;
 # a plain EIP-7702 delegation keeps the key working.
 
-version = "2026-12-09.4"
+version = "2026-12-09.5"
 
 [changes.eip-8151]
 status = "draft"
@@ -68,6 +71,16 @@ when = "before-fork"
 template = "self-gas-limit"
 
 # A wallet whose owners are plain keys is as exposed as a plain account: worth knowing, nothing to do today.
+[[rule]]
+id = "self-wallet-fixed-signers"
+context = ["self"]
+kind = ["contract"]
+pattern = ["PQ-12"]
+key_fixed = true
+level = "info"
+when = "long-term"
+template = "self-wallet-fixed-signers"
+
 [[rule]]
 id = "self-wallet-owners"
 context = ["self"]
@@ -163,6 +176,38 @@ template = "self-signers"
 # own call, so it hears nothing.
 
 [[rule]]
+id = "party-off-recent"
+context = ["self"]
+kind = ["party"]
+role = ["recent"]
+pattern = ["PQ-17"]
+state = ["key-off", "keyed"]
+level = "warning"
+when = "now"
+template = "party-off-recent"
+
+[[rule]]
+id = "party-migrate-recent"
+context = ["self"]
+kind = ["party"]
+role = ["recent"]
+pattern = ["PQ-17"]
+intent = ["migrate"]
+level = "warning"
+when = "before-key-off"
+template = "party-migrate-recent"
+
+[[rule]]
+id = "party-notice-recent"
+context = ["self"]
+kind = ["party"]
+role = ["recent"]
+pattern = ["PQ-17"]
+level = "info"
+when = "before-key-off"
+template = "party-notice-recent"
+
+[[rule]]
 id = "party-off-fixed"
 context = ["self"]
 kind = ["party"]
@@ -192,10 +237,23 @@ kind = ["party"]
 role = ["signer", "owner", "member"]
 pattern = ["PQ-17"]
 key_fixed = true
+impact = ["funds-locked", "funds-loss"]
 intent = ["migrate"]
 level = "critical"
 when = "before-key-off"
 template = "party-migrate-fixed"
+
+[[rule]]
+id = "party-migrate-fixed-liveness"
+context = ["self"]
+kind = ["party"]
+role = ["signer", "owner", "member"]
+pattern = ["PQ-17"]
+key_fixed = true
+intent = ["migrate"]
+level = "warning"
+when = "before-key-off"
+template = "party-migrate-fixed-liveness"
 
 [[rule]]
 id = "party-migrate-locks"
@@ -274,10 +332,21 @@ when = "before-key-off"
 template = "party-voided"
 
 [[rule]]
+id = "party-wallet-fixed-signer"
+context = ["self"]
+kind = ["party"]
+role = ["signer", "owner", "member"]
+pattern = ["PQ-12"]
+key_fixed = true
+level = "info"
+when = "long-term"
+template = "party-wallet-fixed-signer"
+
+[[rule]]
 id = "party-wallet-owner"
 context = ["self"]
 kind = ["party"]
-role = ["owner"]
+role = ["signer", "owner", "member"]
 pattern = ["PQ-12"]
 level = "info"
 when = "long-term"
@@ -433,10 +502,11 @@ template = "own-signature"
 
 [[rule]]
 id = "shortcut-off-token"
-context = ["target", "verifying"]
+context = ["verifying"]
 kind = ["contract", "runs"]
 pattern = ["PQ-19"]
 token = true
+permit = true
 state = ["key-off", "keyed"]
 level = "info"
 when = "now"
@@ -472,9 +542,10 @@ level = "info"
 when = "before-key-off"
 template = "target-voided"
 
-# A token that accepts permits signed with ECDSA only, whichever study filed it (PQ-1/2 for quantum exposure,
-# PQ-19 for EIP-8151): one situation, one folded line. Nothing for a contract account (no key recovers to it) or
-# an account whose state could not be read.
+# A token whose permits this account's ECDSA key signs, whichever study filed it (PQ-1/2 for quantum exposure,
+# PQ-19 for EIP-8151): one situation, one folded line, in the migration preview and once the key is off. Nothing
+# in the plain account view (nothing to do there), for a contract account (no key recovers to it), for a state that
+# could not be read, or for a token whose signed path is not a permit (a vote delegation moves no balance).
 [[rule]]
 id = "holding-permit-contract"
 context = ["holding"]
@@ -488,6 +559,7 @@ context = ["holding"]
 kind = ["contract", "runs"]
 pattern = ["PQ-1", "PQ-2", "PQ-19"]
 token = true
+permit = true
 state = ["key-off", "keyed"]
 level = "info"
 when = "now"
@@ -499,31 +571,19 @@ context = ["holding"]
 kind = ["contract", "runs"]
 pattern = ["PQ-1", "PQ-2", "PQ-19"]
 token = true
+permit = true
 intent = ["migrate"]
 level = "warning"
 when = "before-key-off"
 template = "holding-permit-migrate"
 
+# Any other holding of such a token: its permits rest on the holder's own key, which is as exposed as the account.
 [[rule]]
-id = "holding-permit"
+id = "holding-permit-view"
 context = ["holding"]
-kind = ["contract", "runs"]
-pattern = ["PQ-1", "PQ-2"]
+pattern = ["PQ-1", "PQ-2", "PQ-19"]
 token = true
-severity = ["CRITICAL", "HIGH", "MEDIUM"]
-level = "info"
-when = "before-key-off"
-template = "holding-permit"
-
-[[rule]]
-id = "holding-shortcut"
-context = ["holding"]
-kind = ["contract", "runs"]
-pattern = ["PQ-19"]
-token = true
-level = "info"
-when = "before-key-off"
-template = "holding-permit"
+drop = true
 
 [[rule]]
 id = "holding-exposure"
@@ -595,6 +655,11 @@ headline = "This wallet's owners sign with keys a quantum computer could forge"
 body = "Its owners sign with ECDSA keys, like any plain account. A quantum computer that recovered enough of them could move what it holds. No such computer exists today, and the owners can change this themselves."
 action = "Nothing to do today. Long term, plan with the other owners to move to post-quantum signers."
 
+[template.self-wallet-fixed-signers]
+headline = "This wallet's signers use keys a quantum computer could forge, and cannot change"
+body = "Its signers sign with ECDSA keys, like any plain account, and the wallet cannot change them. A quantum computer that recovered enough of them could move what it holds. No such computer exists today."
+action = "Nothing to do today. Long term, plan with the other signers to move what it holds to a wallet with post-quantum signers."
+
 [template.self-wallet-owners-same-code]
 headline = "Wallets with this code are controlled by their owners' keys"
 body = "Another wallet running this code is in the registry because its owners sign with ECDSA keys, which a quantum computer could forge. If this wallet's owners are plain accounts, the same holds. No such computer exists today."
@@ -634,8 +699,8 @@ action = "Before a signer turns its key off, replace it among the contract's sig
 headline = "{Name} no longer accepts this account's key"
 body = "As of {date}, {name} at {contract} trusts this account as its {role}, and the account's ECDSA key is off. Under EIP-8151 (a draft) {name} would refuse its signatures."
 body_many = "As of {date}, these contracts trust this account's key, and the key is off. Under EIP-8151 (a draft) they would refuse its signatures."
-action = "The contract's admin has to set a new {role}. The registry card says how."
-action_many = "Each contract's admin has to set a new key. The registry cards say how."
+action = "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how."
+action_many = "Each accepts this account again only once the key is replaced. The registry cards say who can, and how."
 fold = true
 headline_many = "{count} contracts no longer accept this account's key"
 
@@ -644,6 +709,7 @@ headline = "{Name} no longer accepts this account's key, and cannot replace it"
 body = "As of {date}, {name} at {contract} trusts this account as its {role}, nothing can replace that key, and the key is off. Under EIP-8151 (a draft) {name} would refuse its signatures."
 body_many = "As of {date}, these contracts trust this account's key, nothing can replace it, and the key is off. Under EIP-8151 (a draft) they would refuse its signatures."
 action = "Read the registry card for what can still be done there."
+action_many = "Read the registry cards for what can still be done there."
 fold = true
 headline_many = "{count} contracts that cannot replace this account's key no longer accept it"
 
@@ -651,8 +717,8 @@ headline_many = "{count} contracts that cannot replace this account's key no lon
 headline = "Replace this key at {name} before turning it off"
 body = "As of {date}, {name} at {contract} accepts signatures only from keys it stores, and this account is its {role}. With the key off, under EIP-8151 (a draft), {name} would refuse it."
 body_many = "As of {date}, these contracts accept signatures only from keys they store, and this account is one of them. With the key off, under EIP-8151 (a draft), they would refuse it."
-action = "Have the contract's admin set a new {role} first. The registry card says how."
-action_many = "Have each contract's admin set a new key first. The registry cards say how."
+action = "Have this key replaced among the contract's keys first. The registry card says who can, and how."
+action_many = "Have this key replaced at each contract first. The registry cards say who can, and how."
 fold = true
 headline_many = "Replace this key at {count} contracts before turning it off"
 
@@ -665,12 +731,47 @@ action_many = "Before turning this key off, move out what depends on it at each 
 fold = true
 headline_many = "{count} contracts cannot replace this key: act there before turning it off"
 
+[template.party-migrate-fixed-liveness]
+headline = "Signing for {name} would stop for good once this key is off"
+body = "As of {date}, {name} at {contract} accepts signatures only from this account as its {role}, and nothing can replace that key. With the key off, under EIP-8151 (a draft), what it signs there would stop for good."
+body_many = "As of {date}, these contracts accept signatures only from this account's key, and nothing can replace it. With the key off, under EIP-8151 (a draft), what it signs there would stop for good."
+action = "Before turning this key off, make sure nothing still needs its signatures there."
+fold = true
+headline_many = "Signing for {count} contracts would stop for good once this key is off"
+
+[template.party-notice-recent]
+headline = "This account signed for {name} in its latest recorded check"
+body = "As of {date}, the latest signature check on record at {name} ({contract}) recovered this account. If {name} still trusts this key and it were turned off, {name} would refuse it under EIP-8151 (a draft)."
+body_many = "As of {date}, the latest signature check on record at these contracts recovered this account. If they still trust this key and it were turned off, they would refuse it under EIP-8151 (a draft)."
+action = "Nothing to do today. Before you turn this key off, check whether {name} still uses it."
+action_many = "Nothing to do today. Before you turn this key off, check whether they still use it."
+fold = true
+headline_many = "This account signed for {count} contracts in their latest recorded checks"
+
+[template.party-migrate-recent]
+headline = "Check {name} before turning this key off"
+body = "As of {date}, the latest signature check on record at {name} ({contract}) recovered this account. If it still trusts this key, it would refuse it once the key is off, under EIP-8151 (a draft)."
+body_many = "As of {date}, the latest signature check on record at these contracts recovered this account. If they still trust this key, they would refuse it once the key is off, under EIP-8151 (a draft)."
+action = "Check whether {name} still uses this key, and have it replaced first if so. The registry card says how."
+action_many = "Check whether each still uses this key, and have it replaced first if so. The registry cards say how."
+fold = true
+headline_many = "Check {count} contracts before turning this key off"
+
+[template.party-off-recent]
+headline = "{Name} may no longer accept this account's key"
+body = "As of {date}, the latest signature check on record at {name} ({contract}) recovered this account, and the account's key is off. If {name} still trusts it, it would refuse its signatures under EIP-8151 (a draft)."
+body_many = "As of {date}, the latest signature checks on record at these contracts recovered this account, and its key is off. If they still trust it, they would refuse its signatures under EIP-8151 (a draft)."
+action = "Check whether {name} still uses this key. The registry card says how to replace it."
+action_many = "Check whether each still uses this key. The registry cards say how to replace it."
+fold = true
+headline_many = "{count} contracts may no longer accept this account's key"
+
 [template.party-notice]
 headline = "A contract trusts this account's key as its {role}"
 body = "As of {date}, {name} at {contract} accepts signatures from this account. If this account turned its ECDSA key off, {name} would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this."
 body_many = "As of {date}, these contracts accept signatures from this account. If this account turned its ECDSA key off, they would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this."
-action = "Nothing to do today. Before you turn this key off, replace it at {name}."
-action_many = "Nothing to do today. Before you turn this key off, replace it at each of them."
+action = "Nothing to do today. Before you turn this key off, have it replaced at {name}."
+action_many = "Nothing to do today. Before you turn this key off, have it replaced at each of them."
 fold = true
 headline_many = "{count} contracts trust this account's key"
 
@@ -679,6 +780,7 @@ headline = "A contract trusts this account's key and cannot replace it"
 body = "As of {date}, {name} at {contract} accepts signatures from this account as its {role}, and nothing can replace that key. If this account turned its ECDSA key off, {name} would refuse it under EIP-8151 (a draft)."
 body_many = "As of {date}, these contracts accept signatures from this account, and nothing can replace that key. If this account turned its ECDSA key off, they would refuse it under EIP-8151 (a draft)."
 action = "Nothing to do today. Keep this key on until what depends on it there has moved."
+action_many = "Nothing to do today. Keep this key on until what depends on it at each of them has moved."
 fold = true
 headline_many = "{count} contracts trust this account's key and cannot replace it"
 
@@ -702,6 +804,11 @@ headline_many = "Signatures this account gave at {count} contracts may no longer
 headline = "This account co-owns a wallet whose owners use today's keys"
 body = "{Name} at {contract} runs what its owners approve, and its owners, this account among them, sign with ECDSA keys a quantum computer could forge. No such computer exists today."
 action = "Nothing to do today. Long term, plan with the other owners to move to post-quantum signers."
+
+[template.party-wallet-fixed-signer]
+headline = "This account co-signs a wallet whose signers cannot change"
+body = "{Name} at {contract} runs what its signers approve. They sign with ECDSA keys a quantum computer could forge, this account among them, and the wallet cannot change them. No such computer exists today."
+action = "Nothing to do today. Long term, plan with the other signers to move what it holds to a wallet with post-quantum signers."
 
 [template.party-exposure]
 headline = "A contract trusts this account's key, which a quantum computer could forge"
@@ -748,8 +855,8 @@ action = "Avoid leaving funds here that only those functions can release."
 
 [template.target-no-fix-component]
 headline = "This contract relies on a verifier a quantum computer could break, with no fix"
-body = "Its {note} is {name}'s contract at {contract}, which cannot be replaced. A quantum computer could forge what it checks and take the funds held here. No such computer exists today."
-body_many = "It relies on {count} contracts of {name} that check its proofs and cannot be replaced. A quantum computer could forge what they check and take the funds held here. No such computer exists today."
+body = "Its {note} is {name}'s contract at {contract}, which cannot be replaced. A quantum computer could forge what it checks and take the funds that rely on it. No such computer exists today."
+body_many = "It relies on {count} contracts of {name} that check proofs and cannot be replaced. A quantum computer could forge what they check and take the funds that rely on them. No such computer exists today."
 action = "If you deposit, plan to withdraw; do not keep funds here for the long term."
 fold = true
 headline_many = "This contract relies on verifiers a quantum computer could break, with no fix"
@@ -789,19 +896,10 @@ headline = "{Name} re-checks signatures after others relied on them"
 body = "{Name} at {contract} checks a signature again later. Under EIP-8151 (a draft), if its signer turned its key off in between, whoever relied on it would lose."
 action = "If you rely on someone's signature here, settle before its signer turns its key off."
 
-[template.holding-permit]
-headline = "A token you hold would keep accepting this account's old key"
-body = "The token at {contract} accepts permits signed with ECDSA only. If EIP-8151 (a draft) is active when you turn this key off, permits stop and plain approvals still work. If not, the old key could still sign permits for this balance."
-body_many = "These tokens accept permits signed with ECDSA only. If EIP-8151 (a draft) is active when you turn this key off, permits stop and plain approvals still work. If not, the old key could still sign permits for these balances."
-action = "Nothing to do today. Before you turn this key off, move this balance to an account the old key does not control, unless EIP-8151 is active."
-action_many = "Nothing to do today. Before you turn this key off, move these balances to an account the old key does not control, unless EIP-8151 is active."
-fold = true
-headline_many = "{count} tokens you hold would keep accepting this account's old key"
-
 [template.holding-permit-migrate]
 headline = "Move this token balance before turning this key off"
-body = "The token at {contract} accepts permits signed with ECDSA only. Unless EIP-8151 (a draft) is active when you turn this key off, the old key could still sign permits for this balance."
-body_many = "These tokens accept permits signed with ECDSA only. Unless EIP-8151 (a draft) is active when you turn this key off, the old key could still sign permits for these balances."
+body = "The token at {contract} accepts permits signed with this account's ECDSA key. Unless EIP-8151 (a draft) is active when you turn the key off, the old key could still sign permits for this balance."
+body_many = "These tokens accept permits signed with this account's ECDSA key. Unless EIP-8151 (a draft) is active when you turn the key off, the old key could still sign permits for these balances."
 action = "Move this balance to an account the old key does not control first, or wait until EIP-8151 is active."
 action_many = "Move these balances to an account the old key does not control first, or wait until EIP-8151 is active."
 fold = true
@@ -809,8 +907,8 @@ headline_many = "Move {count} token balances before turning this key off"
 
 [template.holding-permit-off]
 headline = "The old key could still sign permits for a token this account holds"
-body = "The token at {contract} accepts permits signed with ECDSA only. This account's key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if that key leaks or a quantum computer recovers it."
-body_many = "These tokens accept permits signed with ECDSA only. This account's key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if that key leaks or a quantum computer recovers it."
+body = "The token at {contract} accepts permits signed with this account's ECDSA key. The key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if it leaks or a quantum computer recovers it."
+body_many = "These tokens accept permits signed with this account's ECDSA key. The key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if it leaks or a quantum computer recovers it."
 action = "Move this balance to an account the old key does not control."
 action_many = "Move these balances to an account the old key does not control."
 fold = true

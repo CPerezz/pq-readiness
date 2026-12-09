@@ -65,7 +65,16 @@ fn reload(st: &AppState) {
     if cur.canonicalize().ok().as_ref() == Some(&ds.dir) && std::fs::read(cur.join("manifest.json")).ok().as_ref() == Some(&ds.manifest_bytes) {
         return;
     }
-    match Dataset::load(&cur, st.pubkey.as_deref()) {
+    match Dataset::load(&cur, st.pubkey.as_deref()).and_then(|d| {
+        // What a pinning client would refuse, the server does not swap in either.
+        if d.manifest.serial < ds.manifest.serial {
+            Err(format!("serial {} is lower than the served {}", d.manifest.serial, ds.manifest.serial))
+        } else if d.manifest.expires_at <= crate::rfc3339(crate::real_now_secs()) {
+            Err(format!("it expired at {}", d.manifest.expires_at))
+        } else {
+            Ok(d)
+        }
+    }) {
         Ok(d) => {
             eprintln!("dataset {} loaded (serial {})", d.manifest.version, d.manifest.serial);
             *st.previous.write().unwrap() = Some(st.ds());
@@ -87,13 +96,15 @@ fn err(code: StatusCode, msg: impl Into<String>) -> Response {
 async fn health(State(st): State<Arc<AppState>>) -> Response {
     let ds = st.ds();
     let m = &ds.manifest;
-    let expired = crate::rfc3339(crate::now_secs()) > m.expires_at;
+    let now = crate::real_now_secs();
+    let expired = crate::rfc3339(now) > m.expires_at;
+    let days_left = (0..=60).take_while(|d| crate::rfc3339(now + d * 86400) <= m.expires_at).count() as i64 - 1;
     Json(serde_json::json!({
         "status": if expired { "expired" } else { "ok" },
         "release": ds.dir.file_name().map(|n| n.to_string_lossy().to_string()),
         "version": m.version, "serial": m.serial, "registry_commit": m.registry_commit,
         "built_at": m.built_at, "expires_at": m.expires_at, "loaded_at": *st.loaded_at.read().unwrap(),
-        "signed": ds.signature.is_some(), "counts": m.counts, "changes": m.changes,
+        "signed": !ds.sigs.is_empty(), "days_to_expiry": days_left, "counts": m.counts, "changes": m.changes,
         "reload_error": *st.error.read().unwrap(),
     }))
     .into_response()
@@ -105,7 +116,7 @@ async fn check_one(State(st): State<Arc<AppState>>, body: Result<Json<CheckReque
         Err(e) => return err(StatusCode::BAD_REQUEST, e.body_text()),
     };
     let ds = st.ds();
-    if crate::rfc3339(crate::now_secs()) > ds.manifest.expires_at {
+    if crate::rfc3339(crate::real_now_secs()) > ds.manifest.expires_at {
         return err(StatusCode::SERVICE_UNAVAILABLE, "the dataset has expired");
     }
     match check(&ds.snapshot, &ds.manifest.version, &req) {
@@ -118,10 +129,7 @@ async fn check_one(State(st): State<Arc<AppState>>, body: Result<Json<CheckReque
 /// of another.
 async fn signed(State(st): State<Arc<AppState>>) -> Response {
     let ds = st.ds();
-    match crate::build::envelope(&ds.manifest_bytes, ds.signature.as_deref()) {
-        Ok(b) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=300")], b).into_response(),
-        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
-    }
+    ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=300")], ds.envelope.clone()).into_response()
 }
 
 /// `manifest.json` exactly as signed, so that its signature verifies.
@@ -130,12 +138,6 @@ async fn manifest(State(st): State<Arc<AppState>>) -> Response {
     ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=300")], ds.manifest_bytes.clone()).into_response()
 }
 
-async fn signature(State(st): State<Arc<AppState>>) -> Response {
-    match st.ds().signature.clone() {
-        Some(s) => ([(header::CONTENT_TYPE, "text/plain"), (header::CACHE_CONTROL, "public, max-age=300")], s).into_response(),
-        None => err(StatusCode::NOT_FOUND, "this dataset is not signed"),
-    }
-}
 
 /// The snapshot the current (or the previous) manifest names, from memory, gzipped once; cached forever (its name
 /// carries its hash).
@@ -175,7 +177,6 @@ pub fn router(st: Arc<AppState>) -> Router {
         .route("/v1/check", post(check_one))
         .route("/v1/manifest.signed.json", get(signed))
         .route("/v1/manifest.json", get(manifest))
-        .route("/v1/manifest.json.sig", get(signature))
         .route("/v1/data/{path}", get(data))
         .layer(tower_http::timeout::TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, Duration::from_secs(5)))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(64 * 1024))

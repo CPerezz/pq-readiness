@@ -1,7 +1,7 @@
 // The client's promises to a wallet: it never throws and never waits past its timeout; it accepts only a signed,
 // unexpired dataset whose serial does not go back; it answers from the snapshot it holds when the network fails.
 import { expect, test } from 'bun:test';
-import { createClient, type ClientOptions, FOOTER, learnMoreUrl, resolve, typedDataRef, type Storage } from '../src/index';
+import { createClient, type ClientOptions, type Finding, FOOTER, learnMoreUrl, provenance, resolve, typedDataRef, type Storage } from '../src/index';
 
 const root = new URL('../../spec/', import.meta.url);
 const dir = new URL('fixture/data/current/', root);
@@ -23,7 +23,7 @@ async function release(changes: Record<string, unknown>, snapshot = snapshotText
   const m = { ...manifest, version: digest.slice(0, 16), snapshot: { path: `snapshot.${digest.slice(0, 16)}.json`, sha256: digest, bytes: snapshot.length }, ...changes };
   const text = JSON.stringify(m);
   const sig = Buffer.from(await crypto.subtle.sign({ name: 'Ed25519' }, signingKey, new TextEncoder().encode(text))).toString('hex');
-  return { m, files: { '/v1/manifest.signed.json': JSON.stringify({ manifest: text, sig }), [`/v1/data/${m.snapshot.path}`]: snapshot } as Files };
+  return { m, files: { '/v1/manifest.signed.json': JSON.stringify({ manifest: text, sigs: [{ key: publicKey, sig }] }), [`/v1/data/${m.snapshot.path}`]: snapshot } as Files };
 }
 
 const signer = { address: '0x8c4d6660946b028860f5e01fc60fea18ef3bbdff', state: 'eoa' as const };
@@ -67,6 +67,39 @@ test('refuses a manifest whose signature does not verify', async () => {
   const tampered = JSON.stringify({ ...env, manifest: manifestText.replace('"serial": ', '"serial": 1') });
   const r = await client({ ...good, '/v1/manifest.signed.json': tampered }).checkAccount(signer);
   expect(r.status).toBe('unavailable');
+});
+
+test('a cold refresh at wake-up restores the stored snapshot and asks the network only when it is due', async () => {
+  const mem = new Map<string, string>();
+  const storage: Storage = { get: async (k) => mem.get(k), set: async (k, v) => void mem.set(k, v) };
+  await client(good, { storage }).checkAccount(signer);
+  const srv = server(good);
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: srv.f, now: () => built + 2000, storage });
+  await c.refresh();
+  expect(srv.calls).toEqual([]);
+  expect(c.status().version).toBe(manifest.version);
+});
+
+test('without any snapshot, a failing host is asked again only after the backoff', async () => {
+  const srv = server({ '/v1/manifest.signed.json': () => new Response('down', { status: 503 }) });
+  let t = built;
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: srv.f, now: () => t, timeoutMs: 100 });
+  for (let i = 0; i < 10; i++) {
+    expect((await c.checkAccount(signer)).status).toBe('unavailable');
+    t += 1000;
+  }
+  expect(srv.calls.length).toBe(1);
+  t += 300_000;
+  await c.checkAccount(signer);
+  expect(srv.calls.length).toBe(2);
+});
+
+test('the review line covers every card of a folded alert', () => {
+  const card = (id: string, reviews: number) => ({ id, as_of: '2026-11-18', evidence: { reviews, by: ['ai-assisted'] } }) as unknown as Finding;
+  const findings = { a: card('a', 2), b: card('b', 0), c: card('c', 0) };
+  expect(provenance({ finding: 'a', also: ['b', 'c'] }, findings)).toBe('State of 2026-11-18, written with AI assistance, 2 of 3 not independently reviewed.');
+  expect(provenance({ finding: 'a' }, findings)).toBe('State of 2026-11-18, written with AI assistance, reviewed.');
+  expect(provenance({ finding: 'b' }, findings)).toBe('State of 2026-11-18, written with AI assistance, not independently reviewed.');
 });
 
 test('accepts a manifest signed by any pinned key (key rotation)', async () => {

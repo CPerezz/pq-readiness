@@ -22,6 +22,8 @@ pub struct Opts {
 }
 
 const EXPIRES_AFTER_SECS: i64 = 14 * 86400;
+/// The canonical registry; a database imported from a fork or another branch is refused unless told otherwise.
+const REGISTRY_REPO: &str = "https://github.com/ethereum/pq-chain-analysis";
 /// Functions whose result, when it is a card's address, means the caller relies on that card's contract.
 const RELIANCE: [(&str, &str); 21] = [
     ("verifier", "verifier"), ("plonkVerifier", "verifier"), ("getVerifier", "verifier"), ("verifiers", "verifier"),
@@ -67,10 +69,13 @@ pub fn humanize(slug: &str) -> String {
         .join(" ")
 }
 
-/// Top-level domains a card's text could carry in a deployer-chosen name ("abc.com holders ...").
-const TLDS: [&str; 30] = [
-    "com", "io", "xyz", "org", "net", "finance", "fi", "app", "co", "exchange", "cash", "eth", "network", "money", "gg",
-    "me", "ai", "dev", "so", "to", "lol", "vip", "club", "pro", "tech", "link", "site", "online", "top", "info",
+/// Generic top-level domains a card's text could carry in a deployer-chosen name ("abc.com holders ..."); every
+/// two-letter label (a country code) counts as well.
+const TLDS: [&str; 52] = [
+    "com", "org", "net", "gov", "edu", "info", "biz", "xyz", "finance", "app", "exchange", "cash", "eth", "network",
+    "money", "lol", "vip", "club", "pro", "tech", "link", "site", "online", "top", "store", "shop", "bet", "game",
+    "games", "fun", "art", "wtf", "nft", "dao", "crypto", "wallet", "bank", "capital", "trade", "market", "global",
+    "world", "today", "space", "zone", "digital", "tokens", "coin", "dev", "page", "live", "social",
 ];
 
 /// `name.tld` somewhere in the word, with a known top-level domain not followed by a letter or digit.
@@ -79,7 +84,8 @@ fn domain_like(w: &str) -> bool {
     w.match_indices('.').any(|(i, _)| {
         let name = i > 0 && b[i - 1].is_ascii_alphanumeric();
         let end = b[i + 1..].iter().position(|c| !c.is_ascii_alphanumeric()).map_or(b.len(), |n| i + 1 + n);
-        name && TLDS.contains(&w[i + 1..end].to_ascii_lowercase().as_str())
+        let label = w[i + 1..end].to_ascii_lowercase();
+        name && ((label.len() == 2 && label.bytes().all(|c| c.is_ascii_alphabetic())) || TLDS.contains(&label.as_str()))
     })
 }
 
@@ -130,10 +136,11 @@ pub fn party_role(says: &str, func: &str, pattern: &str) -> Option<&'static str>
     if pattern == "PQ-18" || has(&excluded) || excluded.iter().any(|w| f.contains(w.trim())) {
         return None;
     }
+    // A key read from a past transaction, not from the contract's state: said as such.
     if s.contains("recovered in the latest signature check") {
-        return Some("signer");
+        return Some("recent");
     }
-    let owners = ["owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owners", "first owner", "second owner", "third owner", "of the owner safe", "this owner"];
+    let owners = ["owner 0x", "owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owners", "first owner", "second owner", "third owner", "of the owner safe", "this owner"];
     if owners.iter().any(|w| word(&s, w)) || ["getowners", "owners", "ownersarr", "ownerat", "owneratindex"].contains(&f.as_str()) {
         return Some("owner");
     }
@@ -166,6 +173,7 @@ struct Raw {
     cards: Vec<Card>,
     commit: String,
     branch: String,
+    repo_url: String,
     as_of: String,
 }
 
@@ -181,7 +189,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
         .prepare(
             "SELECT f.id, f.title, f.level, f.severity, f.category, f.category_name, f.pattern, f.pattern_words,
                     f.what_happens, f.action, f.impact, f.address, f.project, f.name, f.family, f.copies, f.as_of,
-                    f.evidence_level, f.admin, f.proxy_of, t.header
+                    f.evidence_level, f.admin, f.proxy_of, t.header, f.upgradeable
              FROM finding f JOIN finding_text t ON t.finding_id = f.id
              WHERE f.level IN ('confirmed', 'reproduced') ORDER BY f.id",
         )
@@ -206,7 +214,12 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
         }
         let category = g(4).unwrap_or_default();
         let token = is_token(&id, &address, &header);
-        let key_fixed = issue(&id, &address).contains("fixed-signer");
+        let pattern = g(6).unwrap_or_default();
+        let i = issue(&id, &address);
+        // ponytail: a fixed signer from the issue slug, or a PQ-12 wallet whose card says its code and settings
+        // cannot change; a registry field ("who can replace the key") would replace both.
+        let key_fixed = i.contains("fixed-signer") || (pattern == "PQ-12" && g(21).as_deref() == Some("no") && !i.contains("validator"));
+        let permit = has_permit(&g(1).unwrap_or_default(), &header);
         let finding = Finding {
             id: id.clone(),
             title: plain(&g(1).unwrap_or_default()),
@@ -215,7 +228,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             depends_on: if category == "quantum-exposure" { vec![] } else { vec!["eip-8151".into()] },
             category,
             category_name: g(5).map(|s| plain(&s)),
-            pattern: g(6).unwrap_or_default(),
+            pattern,
             pattern_words: g(7).map(|s| plain(&s)),
             what_happens: g(8).map(|s| plain(&s)),
             team_action: g(9).map(|s| plain(&s)),
@@ -226,6 +239,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             family: g(14),
             copies: r.get::<_, Option<i64>>(15).ok().flatten().unwrap_or(1).max(1) as u64,
             token,
+            permit,
             key_fixed,
             as_of: g(16),
             evidence: Evidence {
@@ -245,6 +259,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
         cards,
         commit: meta.get("commit").cloned().unwrap_or_default(),
         branch: meta.get("branch").cloned().unwrap_or_default(),
+        repo_url: meta.get("repo_url").cloned().unwrap_or_default(),
         as_of: meta.get("committed_at").cloned().unwrap_or_default(),
     })
 }
@@ -268,6 +283,24 @@ fn is_token(id: &str, address: &str, header: &Value) -> bool {
         let func = c.get("fn").and_then(Value::as_str).unwrap_or("").split('(').next().unwrap_or("");
         let has = c.get("has").and_then(Value::as_str).unwrap_or("").to_ascii_lowercase();
         (own && matches!(func, "symbol" | "totalSupply" | "decimals")) || has == "d505accf" || has == "8fcbaf0c"
+    })
+}
+
+/// The card's signed path is a token permit: its title says so, or a check finds a permit selector (EIP-2612 or
+/// DAI's) or a `permit(` function in the verified source. A signed vote delegation or relayed call is not one.
+fn has_permit(title: &str, header: &Value) -> bool {
+    if word(&title.to_ascii_lowercase(), "permit") {
+        return true;
+    }
+    header.get("checks").and_then(Value::as_array).into_iter().flatten().any(|c| {
+        // `absent` is written as `true` or as "true".
+        let present = !matches!(c.get("absent"), Some(Value::Bool(true))) && c.get("absent").and_then(Value::as_str) != Some("true");
+        let sel = [c.get("has"), c.get("selector")].into_iter().flatten().filter_map(Value::as_str).any(|h| matches!(h.trim_start_matches("0x").to_ascii_lowercase().as_str(), "d505accf" | "8fcbaf0c"));
+        let src = c.get("source").is_some() && c.get("has").and_then(Value::as_str).is_some_and(|h| {
+            let h = h.to_ascii_lowercase();
+            h.match_indices("permit").any(|(i, _)| (i == 0 || !h.as_bytes()[i - 1].is_ascii_alphanumeric()) && h[i + 6..].trim_start().starts_with('('))
+        });
+        present && (sel || src)
     })
 }
 
@@ -336,7 +369,8 @@ fn card_links(card: &Card) -> Vec<(String, Kind, Option<String>, Option<String>)
         Some("signer") => 0,
         Some("owner") => 1,
         Some("member") => 2,
-        _ => 3,
+        Some("recent") => 3,
+        _ => 4,
     };
     out.sort_by(|a, b| (&a.0, a.1, order(&a.2)).cmp(&(&b.0, b.1, order(&b.2))));
     out.dedup_by(|b, a| a.0 == b.0 && a.1 == b.1);
@@ -530,8 +564,8 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     let rules_bytes = read(&o.rules)?;
     let rules = Rules::from_toml(std::str::from_utf8(&rules_bytes).map_err(|e| e.to_string())?)?;
     let raw = read_cards(&o.registry_db)?;
-    if raw.branch != "main" && !o.any_branch {
-        return Err(format!("the registry database was built from branch {:?}, not main (--any-branch for development)", raw.branch));
+    if (raw.branch != "main" || raw.repo_url.trim_end_matches(".git") != REGISTRY_REPO) && !o.any_branch {
+        return Err(format!("the registry database was built from {} branch {:?}, not {REGISTRY_REPO} main (--any-branch for development)", raw.repo_url, raw.branch));
     }
     let mut inputs = BTreeMap::new();
     inputs.insert("rules_version".to_string(), rules.version.clone());
@@ -660,7 +694,7 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     for k in [Kind::Contract, Kind::Runs, Kind::Party, Kind::Component] {
         counts.insert(format!("links.{}", k.as_str()), snapshot.relations.values().flatten().filter(|r| r.kind == k).count() as u64);
     }
-    for role in ["signer", "owner", "member", "fixer"] {
+    for role in ["signer", "owner", "member", "recent", "fixer"] {
         counts.insert(format!("party.{role}"), snapshot.relations.values().flatten().filter(|r| r.role.as_deref() == Some(role)).count() as u64);
     }
     let manifest = Manifest {
@@ -693,20 +727,56 @@ pub fn reissue(out: &Path, from: &str, now: i64) -> Result<String, String> {
     Ok(write_release(out, &manifest, &bytes, &[])?.0)
 }
 
-/// The one file a client fetches to learn the current release: the manifest's exact text and its signature.
-pub fn envelope(manifest: &[u8], sig: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let text = std::str::from_utf8(manifest).map_err(|_| "manifest.json is not UTF-8")?;
-    let sig = sig.map(|s| String::from_utf8_lossy(s).trim().to_string());
-    serde_json::to_vec(&serde_json::json!({ "manifest": text, "sig": sig })).map_err(|e| e.to_string())
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Signature {
+    pub key: String,
+    pub sig: String,
 }
 
-/// Signs `out/<release>/manifest.json` (when a key is given), checks it against `pubkey` (when given), and points
-/// `out/current` at it with one rename, so a reader sees the old dataset or the new one. Refuses a release whose
-/// serial is not above the published one (clients would refuse it: reissue it), and one whose diff against what is
-/// published now needs a person's look, unless `ack`.
-pub fn publish(out: &Path, release: &str, key: Option<&Path>, pubkey: Option<&str>, ack: bool) -> Result<Diff, String> {
+/// The one file a client fetches to learn the current release: the manifest's exact text and its signatures (more
+/// than one while a key is rotated).
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Envelope {
+    pub manifest: String,
+    pub sigs: Vec<Signature>,
+}
+
+pub fn envelope(manifest: &[u8], sigs: &[(String, String)]) -> Result<Vec<u8>, String> {
+    let manifest = std::str::from_utf8(manifest).map_err(|_| "manifest.json is not UTF-8")?.to_string();
+    let sigs = sigs.iter().map(|(key, sig)| Signature { key: key.clone(), sig: sig.clone() }).collect();
+    serde_json::to_vec(&Envelope { manifest, sigs }).map_err(|e| e.to_string())
+}
+
+/// A release needs this much life left to be published: clients refuse an expired one.
+const MIN_LIFE_SECS: i64 = 3 * 86400;
+
+pub struct PublishOpts<'a> {
+    pub release: &'a str,
+    /// Keys that sign (more than one while rotating). None only with `unsigned`.
+    pub keys: &'a [PathBuf],
+    /// Hex public keys wallets pin (comma-separated): the release must verify with one of them.
+    pub pubkeys: Option<&'a str>,
+    pub ack: bool,
+    /// Development: publish without a signature.
+    pub unsigned: bool,
+    /// Tests and fixtures: publish a release that expires within three days (by the real clock).
+    pub allow_stale: bool,
+}
+
+/// Signs `out/<release>/manifest.json`, checks it against the pinned keys, and points `out/current` at it with one
+/// rename, so a reader sees the old dataset or the new one. Refuses what a pinning client would refuse (no
+/// signature, an expired or nearly expired release, a serial not above the published one: reissue it) and a diff
+/// against what is published now that needs a person's look, unless `ack`.
+pub fn publish(out: &Path, o: &PublishOpts) -> Result<Diff, String> {
+    let release = o.release;
     let dir = out.join(release);
     let ds = crate::dataset::Dataset::load(&dir, None)?;
+    if o.keys.is_empty() && !o.unsigned {
+        return Err("publish needs --sign-key (or --unsigned, for development)".into());
+    }
+    if !o.allow_stale && ds.manifest.expires_at < crate::rfc3339(crate::real_now_secs() + MIN_LIFE_SECS) {
+        return Err(format!("{release} expires at {}, within three days: reissue it", ds.manifest.expires_at));
+    }
     let live = crate::dataset::Dataset::load(&out.join("current"), None).ok();
     if let Some(l) = &live {
         if ds.manifest.serial <= l.manifest.serial {
@@ -717,19 +787,16 @@ pub fn publish(out: &Path, release: &str, key: Option<&Path>, pubkey: Option<&st
     std::fs::write(dir.join("diff.json"), serde_json::to_vec_pretty(&d).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("diff.tsv"), tsv).map_err(|e| e.to_string())?;
     let why = d.needs_ack();
-    if !why.is_empty() && !ack {
+    if !why.is_empty() && !o.ack {
         return Err(format!("read {0}/diff.json and {0}/diff.tsv first ({1}); then publish with --ack", dir.display(), why.join("; ")));
     }
-    let sig = match key {
-        Some(k) => {
-            let s = crate::sign::sign(k, &ds.manifest_bytes)?;
-            std::fs::write(dir.join("manifest.json.sig"), &s).map_err(|e| e.to_string())?;
-            Some(s)
-        }
-        None => None,
-    };
-    std::fs::write(dir.join("manifest.signed.json"), envelope(&ds.manifest_bytes, sig.as_deref())?).map_err(|e| e.to_string())?;
-    if let Some(pk) = pubkey {
+    let mut sigs = Vec::new();
+    for k in o.keys {
+        let sig = String::from_utf8(crate::sign::sign(k, &ds.manifest_bytes)?).map_err(|e| e.to_string())?;
+        sigs.push((crate::sign::public_key(k)?, sig));
+    }
+    std::fs::write(dir.join("manifest.signed.json"), envelope(&ds.manifest_bytes, &sigs)?).map_err(|e| e.to_string())?;
+    if let Some(pk) = o.pubkeys {
         crate::dataset::Dataset::load(&dir, Some(pk)).map_err(|e| format!("the release does not verify with the key wallets pin: {e}"))?;
     }
     let link = out.join(format!(".current-{}", std::process::id()));
@@ -759,6 +826,8 @@ mod tests {
             ("validator 0x666ee8bd69bc7f09f1f596b257407704d38ffe37 is an account without code", "", "PQ-17", Some("member")),
             ("all three signers are plain accounts", "", "PQ-17", Some("signer")),
             ("owner 0x24bbc568 has no code", "getOwners()(address[])", "PQ-12", Some("owner")),
+            ("owner 0x26a688a1d9c0a8b4f0d5c9b9b6a6a1c6b5a42894 has no code at the block", "", "PQ-17", Some("owner")),
+            ("the address recovered in the latest signature check on record has no code", "", "PQ-17", Some("recent")),
             ("the relayer has no code", "", "PQ-17", None),
             ("a sample holder has no code", "", "PQ-19", None),
         ];
@@ -773,6 +842,7 @@ mod tests {
         assert_eq!(plain("Fair.xyz mint signer key"), "(name removed) mint signer key");
         assert_eq!(plain("see https://x.io/a, then `call`"), "see (name removed) then call");
         assert_eq!(plain("DEx.top's admin submits trades"), "(name removed) admin submits trades");
+        assert_eq!(plain("Alien.gov and Token.Store and Identity.MD"), "(name removed) and (name removed) and (name removed)");
         assert_eq!(plain("BETH.spendCoin calls spendVerifier.verifyProof (e.g. v1.0)"), "BETH.spendCoin calls spendVerifier.verifyProof (e.g. v1.0)");
         assert_eq!(plain("it\u{2019}s \u{201c}fixed\u{201d} \u{2013} caf\u{e9}"), "it's \"fixed\" - caf");
     }

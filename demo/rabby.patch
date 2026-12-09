@@ -230,10 +230,10 @@ index 0000000..d90e22d
 +export default new PQReadinessService();
 diff --git a/src/background/service/pqReadiness/sdk/index.ts b/src/background/service/pqReadiness/sdk/index.ts
 new file mode 100644
-index 0000000..781e276
+index 0000000..29c88c5
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/index.ts
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,470 @@
 +/**
 + * PQ readiness for wallets: what the post-quantum findings registry says about an account, a transaction, a
 + * signature request, or an account about to turn its ECDSA key off.
@@ -248,7 +248,7 @@ index 0000000..781e276
 + * Zero dependencies. No call throws; every call resolves within `timeoutMs` with a report or `unavailable`.
 + */
 +import { BadRequest, decide, type Indicator, type Snapshot } from './lookup';
-+import type { Account, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
++import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
 +
 +export * from './types';
 +export { addressArgs, decide, type Snapshot } from './lookup';
@@ -262,6 +262,26 @@ index 0000000..781e276
 +
 +export function learnMoreUrl(f: Pick<Finding, 'address'>, origin: string = REGISTRY_ORIGIN): string {
 +  return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
++}
++
++/** Where a user reports a note that looks wrong: the registry's public issues. */
++export const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
++
++/**
++ * How the cards behind an alert were made, over every card it covers (a folded line covers several): the state
++ * date and the review, never the registry's severity, which rates the contract for its team, not the user.
++ */
++export function provenance(a: Pick<Alert, 'finding' | 'also'>, findings: Record<string, Finding>): string {
++  const cards = [a.finding, ...(a.also ?? [])].map((id) => findings[id]).filter((f): f is Finding => !!f);
++  if (!cards.length) return '';
++  const dates = [...new Set(cards.map((f) => f.as_of).filter(Boolean))].sort();
++  const unreviewed = cards.filter((f) => !(f.evidence?.reviews > 0)).length;
++  const ai = cards.some((f) => f.evidence?.by?.includes('ai-assisted'));
++  const state = dates.length ? `State of ${dates[dates.length - 1]}` : 'State date unknown';
++  const made = ai ? 'written with AI assistance' : 'written by the registry';
++  const review =
++    unreviewed === 0 ? 'reviewed' : unreviewed === cards.length ? (cards.length === 1 ? 'not independently reviewed' : 'none independently reviewed') : `${unreviewed} of ${cards.length} not independently reviewed`;
++  return `${state}, ${made}, ${review}.`;
 +}
 +
 +export interface Storage {
@@ -312,8 +332,9 @@ index 0000000..781e276
 +  checkAccounts(accounts: Account[], o?: Extra): Promise<Result[]>;
 +  checkTransaction(account: Account, tx: Tx, o?: Extra): Promise<Result>;
 +  checkTypedData(account: Account, typedData: unknown, o?: Extra): Promise<Result>;
-+  /** The wallet's own "turn the key off" flow. `destination`: the logic the account will run, when it changes. */
-+  checkMigration(account: Account, o?: Extra & { destination?: string }): Promise<Result>;
++  /** The wallet's own "turn the key off" flow. `destination`: the logic the account will run, when it changes;
++   * pass what `resolve` read for it, so a copy or a proxy of that logic is found too. */
++  checkMigration(account: Account, o?: Extra & { destination?: string | Account }): Promise<Result>;
 +  refresh(): Promise<void>;
 +  status(): { version?: string; serial?: number; expires_at?: string; error?: string };
 +}
@@ -330,6 +351,8 @@ index 0000000..781e276
 +const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 +/** The first retry after a failed refresh; each further failure doubles it, up to `refreshMs`. */
 +const RETRY_MS = 300_000;
++/** Upper bound of one refresh (manifest, snapshot, storage), so a stuck one never blocks the next. */
++const REFRESH_MS = 90_000;
 +const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 +const unhex = (s: string) => {
 +  const h = s.trim().replace(/^0x/, '');
@@ -502,9 +525,16 @@ index 0000000..781e276
 +}
 +
 +async function get(f: typeof fetch, url: string, ms: number, init?: RequestInit): Promise<Response> {
-+  const r = await f(url, { ...init, signal: AbortSignal.timeout(Math.max(1, ms)) });
-+  if (!r.ok) throw new HttpError(`${url}: ${r.status}`, r.status);
-+  return r;
++  // AbortController rather than AbortSignal.timeout, which some runtimes (React Native) lack.
++  const ctl = new AbortController();
++  const timer = setTimeout(() => ctl.abort(), Math.max(1, ms));
++  try {
++    const r = await f(url, { ...init, signal: ctl.signal });
++    if (!r.ok) throw new HttpError(`${url}: ${r.status}`, r.status);
++    return r;
++  } finally {
++    clearTimeout(timer);
++  }
 +}
 +
 +const join = (base: string, path: string) => base.replace(/\/+$/, '') + path;
@@ -531,17 +561,18 @@ index 0000000..781e276
 +  let failures = 0;
 +  let retryAt = 0;
 +
-+  /** Accepts an envelope (`{ manifest, sig }`) only when it is signed by a pinned key (unless allowed otherwise),
-+   * its manifest not older than one seen and not expired. */
++  /** Accepts an envelope (`{ manifest, sigs: [{ key, sig }] }`) only when a pinned key signed it (unless allowed
++   * otherwise), its manifest not older than one seen and not expired. */
 +  async function accept(envelopeText: string, seenSerial: number): Promise<Manifest> {
 +    const env: unknown = JSON.parse(envelopeText);
 +    const text = env && typeof env === 'object' ? (env as Record<string, unknown>).manifest : undefined;
-+    const sig = env && typeof env === 'object' ? (env as Record<string, unknown>).sig : undefined;
++    const sigs = env && typeof env === 'object' ? (env as Record<string, unknown>).sigs : undefined;
 +    if (typeof text !== 'string') throw new Error('not a signed manifest');
 +    if (keys.length) {
 +      const bytes = new TextEncoder().encode(text);
-+      const ok = typeof sig === 'string' && (await Promise.all(keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)))).some(Boolean);
-+      if (!ok) throw new Error('manifest signature does not verify');
++      const list = (Array.isArray(sigs) ? sigs : []).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>).sig : undefined)).filter((x): x is string => typeof x === 'string');
++      const tries = list.flatMap((sig) => keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)));
++      if (!(await Promise.all(tries)).some(Boolean)) throw new Error('manifest signature does not verify');
 +    } else if (!o.allowUnsigned) {
 +      throw new Error('no public key to check the dataset against (set publicKeys, or allowUnsigned for development)');
 +    }
@@ -575,10 +606,11 @@ index 0000000..781e276
 +  }
 +
 +  async function doRefresh(): Promise<void> {
-+    const seen = Math.max(loaded?.manifest.serial ?? 0, Number((await o.storage?.get('pqr.serial')) ?? 0) || 0);
++    const stored = o.storage ? await within(o.storage.get('pqr.serial'), 2000, undefined) : undefined;
++    const seen = Math.max(loaded?.manifest.serial ?? 0, Number(stored ?? 0) || 0);
 +    const env = await (await get(f, join(o.base, '/v1/manifest.signed.json'), 10_000)).text();
 +    const m = await accept(env, seen);
-+    if (loaded && loaded.manifest.version === m.version) {
++    if (loaded && loaded.manifest.snapshot.sha256 === m.snapshot.sha256) {
 +      loaded = { ...loaded, manifest: m, checkedAt: now() };
 +    } else {
 +      const st = await (await get(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60_000)).text();
@@ -592,8 +624,17 @@ index 0000000..781e276
 +    failures = 0;
 +  }
 +
++  /** Brings the snapshot up to date: the stored one first, then the network when it is due (and not backing off
++   * from a failure). Calling it at every wake-up costs nothing while the stored snapshot is fresh. */
 +  function refresh(): Promise<void> {
-+    refreshing ??= doRefresh()
++    refreshing ??= fromStorage()
++      .then(() => {
++        if (loaded && now() - loaded.checkedAt <= refreshMs) return;
++        if (now() < retryAt) return;
++        return within(doRefresh().then(() => true), REFRESH_MS, false).then((done) => {
++          if (!done) throw new Error('refresh timed out');
++        });
++      })
 +      .catch((e: unknown) => {
 +        lastError = message(e);
 +        failures++;
@@ -609,7 +650,7 @@ index 0000000..781e276
 +  async function current(deadline: number): Promise<Loaded | undefined> {
 +    if (!loaded) await within(fromStorage(), deadline - now(), undefined);
 +    const due = !loaded || now() - loaded.checkedAt > refreshMs;
-+    if (due && (now() >= retryAt || !loaded)) {
++    if (due && now() >= retryAt) {
 +      const r = refresh();
 +      if (!loaded) await within(r, deadline - now(), undefined);
 +    }
@@ -654,18 +695,21 @@ index 0000000..781e276
 +    checkAccounts: (accounts, x) => Promise.all(accounts.map((account) => check({ chain_id: x?.chainId, account, intent: 'view', holdings: x?.holdings, approved: x?.approved }))),
 +    checkTransaction: (account, tx, x) => check({ chain_id: x?.chainId, account, intent: 'transact', tx, holdings: x?.holdings }),
 +    checkTypedData: (account, typedData, x) => check({ chain_id: x?.chainId, account, intent: 'sign', typed_data: typedDataRef(typedData, account.address) }),
-+    checkMigration: (account, x) =>
-+      check({ chain_id: x?.chainId, account, intent: 'migrate', holdings: x?.holdings, approved: x?.approved, ...(x?.destination ? { migration: { delegate: x.destination } } : {}) }),
++    checkMigration: (account, x) => {
++      const d = x?.destination;
++      const migration = typeof d === 'string' ? { delegate: d } : d ? { delegate: d.address, running: d.running, code_hashes: d.code_hashes } : undefined;
++      return check({ chain_id: x?.chainId, account, intent: 'migrate', holdings: x?.holdings, approved: x?.approved, ...(migration ? { migration } : {}) });
++    },
 +    refresh,
 +    status: () => ({ version: loaded?.manifest.version, serial: loaded?.manifest.serial, expires_at: loaded?.manifest.expires_at, error: lastError }),
 +  };
 +}
 diff --git a/src/background/service/pqReadiness/sdk/lookup.ts b/src/background/service/pqReadiness/sdk/lookup.ts
 new file mode 100644
-index 0000000..a7c8241
+index 0000000..8a7729c
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/lookup.ts
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,303 @@
 +/**
 + * The decision of `src/compose.rs`, on the device: the subjects of a request, the variant each link falls in, one
 + * alert per finding, folded and ordered. `spec/vectors.json` holds cases both must answer alike.
@@ -771,7 +815,7 @@ index 0000000..a7c8241
 +  return c.length <= n ? s : c.slice(0, n - 3).join('') + '...';
 +}
 +
-+const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', fixer: 'admin' };
++const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', recent: 'signer', fixer: 'admin' };
 +
 +/** `{category}` in our words, never the card's (as in compose.rs). */
 +const CATEGORY_WORDS: Record<string, string> = {
@@ -855,9 +899,15 @@ index 0000000..a7c8241
 +  };
 +  const out: Subject[] = [{ context: 'self', key: addr('account.address', req.account.address) }];
 +  const runsCtx = state === 'delegated' || state === 'key-off' ? 'delegate' : 'self';
-+  const dest = intent === 'migrate' ? req.migration?.delegate : undefined;
-+  if (dest != null) {
-+    out.push({ context: 'delegate', key: addr('migration.delegate', dest) });
++  const m = intent === 'migrate' && req.migration?.delegate != null ? req.migration : undefined;
++  if (m) {
++    out.push({ context: 'delegate', key: addr('migration.delegate', m.delegate) });
++    for (const r of m.running ?? []) out.push({ context: 'delegate', key: addr('migration.running[]', r) });
++    for (const h of m.code_hashes ?? []) {
++      const x = String(h).toLowerCase();
++      if (!HASH.test(x)) throw new BadRequest(`migration.code_hashes[]: ${JSON.stringify(x)} is not a 32-byte hash`);
++      out.push({ context: 'delegate', key: x });
++    }
 +  } else {
 +    if (delegate != null) out.push({ context: 'delegate', key: addr('account.delegate', delegate) });
 +    for (const r of req.account.running ?? []) out.push({ context: runsCtx, key: addr('account.running[]', r) });
@@ -942,7 +992,7 @@ index 0000000..a7c8241
 +    const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, categoryWords(f.category), f.as_of ?? '', items.length);
 +    for (const it of items) findings[it.f.id] = it.f;
 +    alerts.push({
-+      id: `${f.id}:${sub.context}`,
++      id: `${f.id}:${sub.context}:${surface(sub.context, intent)}`,
 +      rev: (await sha256(revInput(v, f, items.map((x) => x.f.id)))).slice(0, 12),
 +      level: v.level,
 +      when: v.when,
@@ -965,10 +1015,10 @@ index 0000000..a7c8241
 +}
 diff --git a/src/background/service/pqReadiness/sdk/types.ts b/src/background/service/pqReadiness/sdk/types.ts
 new file mode 100644
-index 0000000..a8dd93b
+index 0000000..c531b92
 --- /dev/null
 +++ b/src/background/service/pqReadiness/sdk/types.ts
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,116 @@
 +/** The request and report of `spec/` (and of `src/model.rs`). */
 +
 +export type Level = 'critical' | 'warning' | 'info';
@@ -999,21 +1049,21 @@ index 0000000..a8dd93b
 +export interface TypedDataRef {
 +  verifying_contract?: string;
 +  /** Spenders and operators the signature names (fields `spender`, `operator`). */
-+  addresses?: string[];
++  addresses?: unknown[];
 +}
 +
 +export interface CheckRequest {
 +  chain_id?: number;
 +  account: Account;
 +  intent?: Intent;
-+  /** The logic the account will run once its key is off, when that changes. */
-+  migration?: { delegate?: string };
++  /** The logic the account will run once its key is off, when that changes, with what it runs and its code hashes. */
++  migration?: { delegate?: string; running?: string[]; code_hashes?: string[] };
 +  tx?: Tx;
 +  typed_data?: TypedDataRef;
-+  /** Token and position contracts the wallet shows for the account. */
-+  holdings?: string[];
-+  /** Spenders the account approved. */
-+  approved?: string[];
++  /** Token and position contracts the wallet shows for the account. Entries that are not addresses are skipped. */
++  holdings?: unknown[];
++  /** Spenders the account approved. Entries that are not addresses are skipped. */
++  approved?: unknown[];
 +}
 +
 +export interface Finding {
@@ -1036,6 +1086,8 @@ index 0000000..a8dd93b
 +  family?: string;
 +  copies: number;
 +  token?: boolean;
++  /** The card's signed path is a token permit. */
++  permit?: boolean;
 +  /** Nothing can replace the key the card's contract trusts. */
 +  key_fixed?: boolean;
 +  as_of?: string;
@@ -1085,10 +1137,10 @@ index 0000000..a8dd93b
 +export type Result = Report | Unavailable;
 diff --git a/src/ui/component/PQReadiness/index.tsx b/src/ui/component/PQReadiness/index.tsx
 new file mode 100644
-index 0000000..996bdc9
+index 0000000..e24d64e
 --- /dev/null
 +++ b/src/ui/component/PQReadiness/index.tsx
-@@ -0,0 +1,509 @@
+@@ -0,0 +1,500 @@
 +// Quantum readiness notes in Rabby's UI: a strip on the dashboard, a row on signing screens, a drawer with the
 +// details, and a note on the EIP-7702 screen. Advisory only: nothing here gates a signature, and a failure here
 +// renders nothing rather than touching Rabby's own screens.
@@ -1102,14 +1154,13 @@ index 0000000..996bdc9
 +import {
 +  FOOTER,
 +  learnMoreUrl,
++  provenance,
++  REPORT_URL,
 +  type Alert,
 +  type Finding,
 +  type Report,
 +  type Result,
 +} from '@/background/service/pqReadiness/sdk';
-+
-+/** Where a user reports a note that looks wrong: the registry's public issues. */
-+const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
 +
 +// Neutral surfaces: only the dot carries the level, so nothing here looks like Rabby's security engine, whose
 +// warnings gate the Sign button.
@@ -1173,10 +1224,11 @@ index 0000000..996bdc9
 +  const name = f?.project || short(f?.address || '');
 +  switch (a.relation.context) {
 +    case 'self':
-+      if (a.relation.kind === 'party')
-+        return a.relation.role === 'fixer'
-+          ? `This address can change ${name}.`
-+          : `This address is the ${a.relation.role === 'member' ? 'committee member' : a.relation.role} that ${name} trusts.`;
++      if (a.relation.kind === 'party') {
++        if (a.relation.role === 'fixer') return `This address can change ${name}.`;
++        if (a.relation.role === 'recent') return `This address signed the latest signature check on record at ${name}.`;
++        return `This address is the ${a.relation.role === 'member' ? 'committee member' : a.relation.role} that ${name} trusts.`;
++      }
 +      return a.relation.kind === 'runs' ? `This account runs the code of ${k}.` : 'This address is the contract the registry lists.';
 +    case 'delegate':
 +      return `This account delegates (EIP-7702) to ${k}.`;
@@ -1195,15 +1247,6 @@ index 0000000..996bdc9
 +    default:
 +      return '';
 +  }
-+};
-+
-+/** The registry's own facts about the card, without its rating: the rating is on the contract team's scale, not
-+ * the user's. */
-+const provenance = (f: Finding) => {
-+  const ai = f.evidence?.by?.includes('ai-assisted');
-+  const reviewed = (f.evidence?.reviews ?? 0) > 0;
-+  const how = ai ? (reviewed ? 'written with AI assistance and reviewed' : 'written with AI assistance, not independently reviewed') : reviewed ? 'reviewed' : '';
-+  return `State of ${f.as_of}${how ? `, ${how}` : ''}.`;
 +};
 +
 +const Chip = ({ children, className }: { children: React.ReactNode; className?: string }) => (
@@ -1256,7 +1299,7 @@ index 0000000..996bdc9
 +      )}
 +      {f && (
 +        <div className="text-[12px] leading-[16px] text-r-neutral-foot">
-+          {provenance(f)}{' '}
++          {provenance(a, findings)}{' '}
 +          <button className="text-r-blue-default" onClick={() => setOpen(!open)}>
 +            {open ? 'Hide' : 'Registry card'}
 +          </button>

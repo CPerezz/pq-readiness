@@ -10,10 +10,12 @@ const USAGE: &str = "pqready: post-quantum registry alerts for wallets
       DIR/current. Nothing is published, and no existing release is touched.
   pqready reissue --data DIR --release R
       A new release of R's snapshot with a new serial and expiry: to extend the expiry, or to roll back to R.
-  pqready publish --data DIR --release R [--sign-key FILE] [--pubkey HEX] [--ack]
-      Sign DIR/R/manifest.json, check it against the key wallets pin, and point DIR/current at it. Refuses a release
-      not newer than the published one, and one whose diff needs a look unless --ack.
-  pqready serve --data DIR [--addr 127.0.0.1:8080] [--pubkey HEX]
+  pqready publish --data DIR --release R --sign-key FILE[,FILE] [--pubkey HEX[,HEX]] [--ack] [--unsigned]
+                  [--allow-stale]
+      Sign DIR/R/manifest.json (two keys while rotating), check it against the keys wallets pin, and point
+      DIR/current at it. Refuses a release not newer than the published one or expiring within three days, and
+      one whose diff needs a look unless --ack.
+  pqready serve --data DIR [--addr 127.0.0.1:8080] [--pubkey HEX[,HEX]]
       Serve DIR/current; reloads it every 30 s; with --pubkey, only signed datasets.
   pqready check --data DIR (--address 0x... [--state S] [--delegate 0x...] [--intent I] | --request FILE.json)
       Print the report a wallet would get.
@@ -74,16 +76,21 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "reissue" => {
-            println!("{}", build::reissue(&PathBuf::from(need(&f, "data")?), need(&f, "release")?, pqready::now_secs())?);
+            println!("{}", build::reissue(&PathBuf::from(need(&f, "data")?), need(&f, "release")?, pqready::real_now_secs())?);
             Ok(())
         }
         "publish" => {
+            let keys: Vec<PathBuf> = f.get("sign-key").map(|v| v.split(',').filter(|k| !k.is_empty()).map(PathBuf::from).collect()).unwrap_or_default();
             let d = build::publish(
                 &PathBuf::from(need(&f, "data")?),
-                need(&f, "release")?,
-                f.get("sign-key").filter(|v| !v.is_empty()).map(PathBuf::from).as_deref(),
-                f.get("pubkey").filter(|v| !v.is_empty()).map(String::as_str),
-                f.contains_key("ack"),
+                &build::PublishOpts {
+                    release: need(&f, "release")?,
+                    keys: &keys,
+                    pubkeys: f.get("pubkey").filter(|v| !v.is_empty()).map(String::as_str),
+                    ack: f.contains_key("ack"),
+                    unsigned: f.contains_key("unsigned"),
+                    allow_stale: f.contains_key("allow-stale"),
+                },
             )?;
             eprintln!("published; against {:?}: added {:?}, removed {:?}, relevelled {}", d.against, d.added, d.removed, d.relevelled);
             Ok(())

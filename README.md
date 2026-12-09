@@ -33,17 +33,19 @@ Rules a wallet should keep (they are why the demo looks the way it does):
 - A note never blocks a signature and never sits in the security engine's gate; it is a separate line labelled
   "Quantum readiness", on a neutral surface (a dot carries the level), behind its own error boundary.
 - Signing screens show only `surface: 'signing'` alerts (what the action reaches); the account's own notes live on
-  the account view. `critical` exists only for the wallet's own "turn the key off" flow and for an account whose
-  key is already off.
+  the account view. While EIP-8151 is a draft nothing is above `info` outside the wallet's own "turn the key off"
+  flow (where it is at most `warning`); once it is scheduled, `critical` marks what locks or breaks unless the user
+  acts first.
 - No alert means nothing to show: never a green "safe" state. `unavailable` means "could not check", never "clear".
-- Say why the user sees it (`relation`), the state date, and how the card was made ("written with AI assistance, not
-  independently reviewed" when `evidence.reviews` is 0). The registry's severity rates the contract for its team,
-  not the user: keep it off the user's line.
+- Say why the user sees it (`relation`), and how the cards were made: `provenance(alert, findings)` gives the state
+  date and the review over every card a folded line covers. The registry's severity rates the contract for its
+  team, not the user: keep it off the user's line. `REPORT_URL` is where a user reports a wrong note.
 - No buttons that sign, send or approve inside an alert; "Learn more" goes to the pinned registry origin only.
 - Dismissals are stored per account by `id` and shown again when `rev` changes.
 - Say when something could not be checked (`coverage.state_unknown`, holdings your wallet could not read).
 
-The SDK downloads one signed snapshot a day (about 1.8 MB gzipped today) and looks everything up locally: nothing
+The SDK downloads one signed snapshot a day (about 1.3 MB gzipped, 11 MB as stored: give it storage that holds that,
+such as `chrome.storage.local` with `unlimitedStorage`, or IndexedDB) and looks everything up locally: nothing
 about the user leaves the device. `mode: 'api'` posts requests to the server instead, and trusts it: nothing in an
 API answer is signed.
 
@@ -58,19 +60,21 @@ cargo run --release -- build --registry-db registry.db --rules rules.toml --out 
 # 3. publish: it recomputes the diff against what is live and asks for --ack after a person read diff.json/diff.tsv
 cargo run --release -- keygen --out signing.key          # once; prints the public key wallets pin
 cargo run --release -- publish --data data --release <release> --sign-key signing.key --pubkey <hex>
+#    (two keys while rotating: --sign-key old.key,new.key --pubkey old,new)
 # 4. serve (reloads data/current every 30 s; only verified datasets with --pubkey)
 cargo run --release -- serve --data data --addr 0.0.0.0:8080 --pubkey <hex>
 # nothing changed today, or roll back: a new release of an existing snapshot, then publish it
 cargo run --release -- reissue --data data --release <release>
 ```
 
-A release expires 14 days after it is built: a daily job that builds (or reissues) and publishes keeps it alive.
-Releases are never rewritten; a rollback is a reissue of the older release, which clients accept because its
-serial is higher.
+A release expires 14 days after it is built; `publish` refuses one with less than three days left, and
+`/v1/health` says `days_to_expiry`. Build or reissue, then publish, at least weekly. Releases are never rewritten; a
+rollback is a reissue of the older release, which clients accept because its serial is higher. Whoever holds the
+signing key can make every pinning wallet say anything: keep it off the build host (DESIGN section 5).
 
 Endpoints: `POST /v1/check`, `GET /v1/health`, `GET /v1/manifest.signed.json` (the manifest's exact text and its
-signature in one file), `GET /v1/manifest.json`, `GET /v1/data/<snapshot>`. All but the first two are static files
-any CDN or mirror can serve from `data/current/`.
+signatures in one file), `GET /v1/manifest.json`, `GET /v1/data/<snapshot>`. All but the first two are static
+files of `data/current/` (a static host maps `/v1/data/<name>` and `/v1/<name>` to `data/current/<name>`).
 
 ## Layout
 

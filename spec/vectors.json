@@ -3,39 +3,6 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, move these balances to an account the old key does not control, unless EIP-8151 is active.",
-          "also": [
-            "usde-4c9edd58-permit-ecdsa-only"
-          ],
-          "body": "These tokens accept permits signed with ECDSA only. If EIP-8151 (a draft) is active when you turn this key off, permits stop and plain approvals still work. If not, the old key could still sign permits for these balances.",
-          "depends_on": [],
-          "finding": "dai-6b175474-permit-signature",
-          "headline": "2 tokens you hold would keep accepting this account's old key",
-          "id": "dai-6b175474-permit-signature:holding",
-          "level": "info",
-          "params": {
-            "Name": "Sky",
-            "category": "quantum exposure",
-            "contract": "0x6b17...1d0f",
-            "count": "2",
-            "date": "2026-11-18",
-            "key": "0x6b17...1d0f",
-            "name": "Sky",
-            "note": "dependency",
-            "role": "key"
-          },
-          "relation": {
-            "context": "holding",
-            "key": "0x6b175474e89094c44da98b954eedeac495271d0f",
-            "kind": "contract"
-          },
-          "rev": "c93657763d17",
-          "rule": "holding-permit",
-          "surface": "account",
-          "template": "holding-permit",
-          "when": "before-key-off"
-        },
-        {
           "action": "Nothing to do today. When you migrate, move to logic that takes another key before turning this one off.",
           "also": [
             "ambireaccount7702-9701ae64-7702-own-key-only"
@@ -46,7 +13,7 @@
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "headline": "Keep this account's delegation as it is",
-          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Ambire",
@@ -79,7 +46,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -139,57 +106,6 @@
           "team_action": "Tell Ambire account holders to keep the EIP-7702 delegation, or add another key with setAddrPrivilege, before taking real code.",
           "title": "Ambire account's funds lock if it takes its wallet logic as real code",
           "what_happens": "This account runs Ambire's wallet logic through an EIP-7702 delegation, which keeps working. The logic trusts the account's own key, and other keys only if the account adds them; it has added none. As real code it could not sign for itself, and EIP-3607 stops it sending: funds lock."
-        },
-        "dai-6b175474-permit-signature": {
-          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
-          "as_of": "2026-11-18",
-          "category": "quantum-exposure",
-          "category_name": "Forgeable by a quantum computer",
-          "contract_name": "Dai",
-          "copies": 1,
-          "evidence": {
-            "by": [
-              "ai-assisted"
-            ],
-            "level": "source",
-            "reviews": 2
-          },
-          "id": "dai-6b175474-permit-signature",
-          "impact": "funds-loss",
-          "pattern": "PQ-1",
-          "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
-          "project": "Sky",
-          "severity": "HIGH",
-          "status": "confirmed",
-          "team_action": "Tell holders to move their DAI to a fresh address when they move their account to post-quantum keys.",
-          "title": "DAI permits stay forgeable for holders even after they migrate their accounts",
-          "token": true,
-          "what_happens": "DAI's permit gives a spender an unlimited allowance when the signature recovers to the holder with ECDSA; it has no other signature check. A quantum attacker who recovers a holder's key can sign a permit and take that DAI, even after the holder migrates. 4.43 billion DAI are in circulation."
-        },
-        "usde-4c9edd58-permit-ecdsa-only": {
-          "address": "0x4c9edd5852cd905f086c759e8383e09bff1e68b3",
-          "as_of": "2026-11-18",
-          "category": "quantum-exposure",
-          "category_name": "Forgeable by a quantum computer",
-          "contract_name": "USDe",
-          "copies": 1,
-          "evidence": {
-            "by": [
-              "ai-assisted"
-            ],
-            "level": "source",
-            "reviews": 2
-          },
-          "id": "usde-4c9edd58-permit-ecdsa-only",
-          "impact": "funds-loss",
-          "pattern": "PQ-1",
-          "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
-          "severity": "HIGH",
-          "status": "confirmed",
-          "team_action": "Tell holders that permit keeps trusting their old ECDSA key, so a holder who adopts post-quantum keys should move USDe to a new address.",
-          "title": "USDe permit accepts only ECDSA, which a quantum computer could forge",
-          "token": true,
-          "what_happens": "USDe lets a holder approve a spender with an offline permit signature, checked with ECDSA only. A quantum attacker who recovers a holder's key can sign a permit to itself and move the holder's USDe. Moving to post-quantum keys at the same address does not stop this, and the token cannot be upgraded."
         }
       },
       "schema": 1,
@@ -216,11 +132,11 @@
           "also": [
             "usde-4c9edd58-permit-ecdsa-only"
           ],
-          "body": "These tokens accept permits signed with ECDSA only. Unless EIP-8151 (a draft) is active when you turn this key off, the old key could still sign permits for these balances.",
+          "body": "These tokens accept permits signed with this account's ECDSA key. Unless EIP-8151 (a draft) is active when you turn the key off, the old key could still sign permits for these balances.",
           "depends_on": [],
           "finding": "dai-6b175474-permit-signature",
           "headline": "Move 2 token balances before turning this key off",
-          "id": "dai-6b175474-permit-signature:holding",
+          "id": "dai-6b175474-permit-signature:holding:migration",
           "level": "warning",
           "params": {
             "Name": "Sky",
@@ -255,7 +171,7 @@
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "headline": "Turning the key off with this logic would lock this account",
-          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:migration",
           "level": "warning",
           "params": {
             "Name": "Ambire",
@@ -288,7 +204,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -367,6 +283,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-1",
           "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
+          "permit": true,
           "project": "Sky",
           "severity": "HIGH",
           "status": "confirmed",
@@ -393,6 +310,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-1",
           "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
+          "permit": true,
           "severity": "HIGH",
           "status": "confirmed",
           "team_action": "Tell holders that permit keeps trusting their old ECDSA key, so a holder who adopts post-quantum keys should move USDe to a new address.",
@@ -429,7 +347,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -453,11 +371,11 @@
       "alerts": [
         {
           "action": "Move this balance to an account the old key does not control.",
-          "body": "The token at 0x6b17...1d0f accepts permits signed with ECDSA only. This account's key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if that key leaks or a quantum computer recovers it.",
+          "body": "The token at 0x6b17...1d0f accepts permits signed with this account's ECDSA key. The key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if it leaks or a quantum computer recovers it.",
           "depends_on": [],
           "finding": "dai-6b175474-permit-signature",
           "headline": "The old key could still sign permits for a token this account holds",
-          "id": "dai-6b175474-permit-signature:holding",
+          "id": "dai-6b175474-permit-signature:holding:account",
           "level": "info",
           "params": {
             "Name": "Sky",
@@ -492,7 +410,7 @@
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "headline": "This account's logic accepts only its own key, which is off",
-          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Ambire",
@@ -525,7 +443,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -604,6 +522,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-1",
           "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
+          "permit": true,
           "project": "Sky",
           "severity": "HIGH",
           "status": "confirmed",
@@ -633,11 +552,11 @@
       "alerts": [
         {
           "action": "Move this balance to an account the old key does not control.",
-          "body": "The token at 0x6b17...1d0f accepts permits signed with ECDSA only. This account's key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if that key leaks or a quantum computer recovers it.",
+          "body": "The token at 0x6b17...1d0f accepts permits signed with this account's ECDSA key. The key is off, but unless EIP-8151 (a draft) is active, the old key could still sign them: a risk if it leaks or a quantum computer recovers it.",
           "depends_on": [],
           "finding": "dai-6b175474-permit-signature",
           "headline": "The old key could still sign permits for a token this account holds",
-          "id": "dai-6b175474-permit-signature:holding",
+          "id": "dai-6b175474-permit-signature:holding:account",
           "level": "info",
           "params": {
             "Name": "Sky",
@@ -670,7 +589,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -691,6 +610,7 @@
           "impact": "funds-loss",
           "pattern": "PQ-1",
           "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
+          "permit": true,
           "project": "Sky",
           "severity": "HIGH",
           "status": "confirmed",
@@ -726,7 +646,7 @@
           ],
           "finding": "biz-235f7d42-7702-own-key-only",
           "headline": "Keep this account's delegation as it is",
-          "id": "biz-235f7d42-7702-own-key-only:delegate",
+          "id": "biz-235f7d42-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Trust Wallet",
@@ -759,7 +679,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "biz-235f7d42-7702-own-key-only": {
@@ -808,14 +728,14 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, replace it at Orderly Network.",
+          "action": "Nothing to do today. Before you turn this key off, have it replaced at Orderly Network.",
           "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 accepts signatures from this account. If this account turned its ECDSA key off, Orderly Network would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
           "headline": "A contract trusts this account's key as its signer",
-          "id": "vault-816f7224-rotate-signer-before-migrating:self",
+          "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
@@ -849,7 +769,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -898,14 +818,14 @@
     "expect": {
       "alerts": [
         {
-          "action": "Have the contract's admin set a new signer first. The registry card says how.",
+          "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
           "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 accepts signatures only from keys it stores, and this account is its signer. With the key off, under EIP-8151 (a draft), Orderly Network would refuse it.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
           "headline": "Replace this key at Orderly Network before turning it off",
-          "id": "vault-816f7224-rotate-signer-before-migrating:self",
+          "id": "vault-816f7224-rotate-signer-before-migrating:self:migration",
           "level": "warning",
           "params": {
             "Name": "Orderly Network",
@@ -939,7 +859,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -989,14 +909,14 @@
     "expect": {
       "alerts": [
         {
-          "action": "The contract's admin has to set a new signer. The registry card says how.",
+          "action": "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how.",
           "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 trusts this account as its signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) Orderly Network would refuse its signatures.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
           "headline": "Orderly Network no longer accepts this account's key",
-          "id": "vault-816f7224-rotate-signer-before-migrating:self",
+          "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
@@ -1030,7 +950,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -1079,14 +999,14 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, replace it at the contract.",
+          "action": "Nothing to do today. Before you turn this key off, have it replaced at the contract.",
           "body": "As of 2026-11-18, the contract at 0x4c69...4858 accepts signatures from this account. If this account turned its ECDSA key off, the contract would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "10kworldcup-4c69dbc3-rotate-signer-before-migrating",
           "headline": "A contract trusts this account's key as its signer",
-          "id": "10kworldcup-4c69dbc3-rotate-signer-before-migrating:self",
+          "id": "10kworldcup-4c69dbc3-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1120,7 +1040,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "10kworldcup-4c69dbc3-rotate-signer-before-migrating": {
@@ -1174,7 +1094,7 @@
           ],
           "finding": "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers",
           "headline": "Ownbit cannot replace this key: act there before turning it off",
-          "id": "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers:self",
+          "id": "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers:self:migration",
           "level": "warning",
           "params": {
             "Name": "Ownbit",
@@ -1208,7 +1128,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers": {
@@ -1264,7 +1184,7 @@
           "depends_on": [],
           "finding": "safe-9fc3dc01-safe-owner-ecdsa-keys",
           "headline": "This wallet's owners sign with keys a quantum computer could forge",
-          "id": "safe-9fc3dc01-safe-owner-ecdsa-keys:self",
+          "id": "safe-9fc3dc01-safe-owner-ecdsa-keys:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1297,7 +1217,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1349,7 +1269,7 @@
           "depends_on": [],
           "finding": "safe-9fc3dc01-safe-owner-ecdsa-keys",
           "headline": "This account co-owns a wallet whose owners use today's keys",
-          "id": "safe-9fc3dc01-safe-owner-ecdsa-keys:self",
+          "id": "safe-9fc3dc01-safe-owner-ecdsa-keys:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1383,7 +1303,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1435,7 +1355,7 @@
           "depends_on": [],
           "finding": "proxy-225d3822-safe-owner-ecdsa-keys",
           "headline": "Wallets with this code are controlled by their owners' keys",
-          "id": "proxy-225d3822-safe-owner-ecdsa-keys:self",
+          "id": "proxy-225d3822-safe-owner-ecdsa-keys:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1468,7 +1388,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "proxy-225d3822-safe-owner-ecdsa-keys": {
@@ -1546,7 +1466,7 @@
           ],
           "finding": "contract-fd1e02b4-fixed-gas-recovery",
           "headline": "This account would stop working if EIP-8151 activates",
-          "id": "contract-fd1e02b4-fixed-gas-recovery:self",
+          "id": "contract-fd1e02b4-fixed-gas-recovery:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1579,7 +1499,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1633,7 +1553,7 @@
           ],
           "finding": "contract-fd1e02b4-fixed-gas-recovery",
           "headline": "This account would stop working if EIP-8151 activates",
-          "id": "contract-fd1e02b4-fixed-gas-recovery:self",
+          "id": "contract-fd1e02b4-fixed-gas-recovery:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1666,7 +1586,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1723,7 +1643,7 @@
           ],
           "finding": "contract-fd1e02b4-fixed-gas-recovery",
           "headline": "The contract would stop working if EIP-8151 activates",
-          "id": "contract-fd1e02b4-fixed-gas-recovery:target",
+          "id": "contract-fd1e02b4-fixed-gas-recovery:target:signing",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -1757,7 +1677,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1809,11 +1729,11 @@
       "alerts": [
         {
           "action": "If you deposit, plan to withdraw; do not keep funds here for the long term.",
-          "body": "Its verifier is Tornado Cash's contract at 0xce17...557a, which cannot be replaced. A quantum computer could forge what it checks and take the funds held here. No such computer exists today.",
+          "body": "Its verifier is Tornado Cash's contract at 0xce17...557a, which cannot be replaced. A quantum computer could forge what it checks and take the funds that rely on it. No such computer exists today.",
           "depends_on": [],
           "finding": "verifier-ce172ce1-forged-withdraw-proof",
           "headline": "This contract relies on a verifier a quantum computer could break, with no fix",
-          "id": "verifier-ce172ce1-forged-withdraw-proof:target",
+          "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing",
           "level": "warning",
           "params": {
             "Name": "Tornado Cash",
@@ -1847,7 +1767,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1901,7 +1821,7 @@
           "depends_on": [],
           "finding": "verifier-ce172ce1-forged-withdraw-proof",
           "headline": "Funds here could be taken with a quantum computer, and it cannot change",
-          "id": "verifier-ce172ce1-forged-withdraw-proof:target",
+          "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing",
           "level": "warning",
           "params": {
             "Name": "Tornado Cash",
@@ -1935,7 +1855,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1990,7 +1910,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -2019,7 +1939,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -2049,7 +1969,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -2082,7 +2002,7 @@
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "headline": "Keep this account's delegation as it is",
-          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Ambire",
@@ -2115,7 +2035,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2206,7 +2126,7 @@
           ],
           "finding": "meebits-7bd29408-own-signature-only-exit",
           "headline": "Only this account's own signature releases what it has at Larva Labs",
-          "id": "meebits-7bd29408-own-signature-only-exit:target",
+          "id": "meebits-7bd29408-own-signature-only-exit:target:signing",
           "level": "info",
           "params": {
             "Name": "Larva Labs",
@@ -2240,7 +2160,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2299,7 +2219,7 @@
           ],
           "finding": "meebits-7bd29408-own-signature-only-exit",
           "headline": "This account can no longer act at Larva Labs",
-          "id": "meebits-7bd29408-own-signature-only-exit:target",
+          "id": "meebits-7bd29408-own-signature-only-exit:target:signing",
           "level": "info",
           "params": {
             "Name": "Larva Labs",
@@ -2333,7 +2253,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2392,7 +2312,7 @@
           ],
           "finding": "meebits-7bd29408-own-signature-only-exit",
           "headline": "Only this account's own signature releases what it has at Larva Labs",
-          "id": "meebits-7bd29408-own-signature-only-exit:holding",
+          "id": "meebits-7bd29408-own-signature-only-exit:holding:migration",
           "level": "warning",
           "params": {
             "Name": "Larva Labs",
@@ -2425,7 +2345,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2476,41 +2396,7 @@
   },
   {
     "expect": {
-      "alerts": [
-        {
-          "action": "Approve with a transaction (approve) instead of a signature.",
-          "body": "The token at 0x4da2...70f5 accepts permits only with an ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) it would refuse them; a plain approval still works.",
-          "depends_on": [
-            "eip-8151"
-          ],
-          "finding": "stakedaavev3-4da27a54-signed-shortcut-lost",
-          "headline": "Permits for the token at 0x4da2...70f5 do not work for this account",
-          "id": "stakedaavev3-4da27a54-signed-shortcut-lost:target",
-          "level": "info",
-          "params": {
-            "Name": "Aave",
-            "category": "a key it trusts must be replaced before it is turned off",
-            "contract": "0x4da2...70f5",
-            "count": "1",
-            "date": "2026-11-18",
-            "key": "0x4da2...70f5",
-            "name": "Aave",
-            "note": "dependency",
-            "role": "key"
-          },
-          "relation": {
-            "context": "target",
-            "key": "0x4da27a545c0c5b758a6ba100e3a049001de870f5",
-            "kind": "contract",
-            "via": "to"
-          },
-          "rev": "d8fa83c1b581",
-          "rule": "shortcut-off-token",
-          "surface": "signing",
-          "template": "shortcut-off-token",
-          "when": "now"
-        }
-      ],
+      "alerts": [],
       "coverage": {
         "as_of": "2026-11-18",
         "state": "key-off",
@@ -2519,43 +2405,12 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
-      "findings": {
-        "stakedaavev3-4da27a54-signed-shortcut-lost": {
-          "address": "0x4da27a545c0c5b758a6ba100e3a049001de870f5",
-          "as_of": "2026-11-18",
-          "category": "migration-notice",
-          "category_name": "Check before you migrate",
-          "contract_name": "StakedAaveV3",
-          "copies": 2,
-          "depends_on": [
-            "eip-8151"
-          ],
-          "evidence": {
-            "by": [
-              "ai-assisted"
-            ],
-            "level": "source",
-            "reviews": 2
-          },
-          "family": "8331b4fc7a7a197330e593b45cd126c1",
-          "id": "stakedaavev3-4da27a54-signed-shortcut-lost",
-          "impact": "liveness",
-          "pattern": "PQ-19",
-          "pattern_words": "A signed shortcut (a permit, a signed order, a relayed call) stops working for an account with real code; the direct call still works.",
-          "project": "Aave",
-          "severity": "INFORMATIONAL",
-          "status": "confirmed",
-          "team_action": "Tell stkAAVE holders that permit and metaDelegate stop working once their accounts take real code; use approve and delegate directly.",
-          "title": "Staked Aave holders whose accounts take real code lose permit",
-          "token": true,
-          "what_happens": "Staked Aave lets a holder approve a spender or delegate voting power with an ECDSA signature that anyone can submit. A holder whose account takes real code loses this signed path; an EIP-7702 delegation keeps it. Direct approve and delegate calls keep working."
-        }
-      },
+      "findings": {},
       "schema": 1,
       "status": "ok",
-      "verdict": "info"
+      "verdict": "none"
     },
     "name": "permit shortcut, key off",
     "request": {
@@ -2579,7 +2434,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -2608,7 +2463,7 @@
           ],
           "finding": "dex2-7600977e-entry-by-own-signature-only",
           "headline": "Joining the contract needs an ECDSA signature this account cannot give",
-          "id": "dex2-7600977e-entry-by-own-signature-only:target",
+          "id": "dex2-7600977e-entry-by-own-signature-only:target:signing",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -2642,7 +2497,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "dex2-7600977e-entry-by-own-signature-only": {
@@ -2700,7 +2555,7 @@
           ],
           "finding": "paymentchannels-affa8300-signature-rechecked",
           "headline": "The contract re-checks signatures after others relied on them",
-          "id": "paymentchannels-affa8300-signature-rechecked:target",
+          "id": "paymentchannels-affa8300-signature-rechecked:target:signing",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -2734,7 +2589,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "paymentchannels-affa8300-signature-rechecked": {
@@ -2795,7 +2650,7 @@
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "headline": "This delegate accepts only this account's own key",
-          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:new_delegate",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:new_delegate:signing",
           "level": "info",
           "params": {
             "Name": "Ambire",
@@ -2828,7 +2683,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2919,7 +2774,7 @@
           "depends_on": [],
           "finding": "gpv2settlement-9008d19f-cow-order-sig-scheme-select",
           "headline": "CoW Protocol can spend this approval on orders signed with today's keys",
-          "id": "gpv2settlement-9008d19f-cow-order-sig-scheme-select:approved",
+          "id": "gpv2settlement-9008d19f-cow-order-sig-scheme-select:approved:account",
           "level": "info",
           "params": {
             "Name": "CoW Protocol",
@@ -2952,7 +2807,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -3007,7 +2862,7 @@
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
           "headline": "This account administers a contract with a registry finding",
-          "id": "vault-816f7224-rotate-signer-before-migrating:self",
+          "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
@@ -3041,7 +2896,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3097,7 +2952,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3123,7 +2978,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3148,7 +3003,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3166,14 +3021,14 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, replace it at Orderly Network.",
+          "action": "Nothing to do today. Before you turn this key off, have it replaced at Orderly Network.",
           "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 accepts signatures from this account. If this account turned its ECDSA key off, Orderly Network would refuse them under EIP-8151 (a draft). An EIP-7702 delegation does not cause this.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
           "headline": "A contract trusts this account's key as its signer",
-          "id": "vault-816f7224-rotate-signer-before-migrating:self",
+          "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
@@ -3207,7 +3062,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3312,7 +3167,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3344,7 +3199,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3374,7 +3229,7 @@
           ],
           "finding": "stakedaavev3-4da27a54-signed-shortcut-lost",
           "headline": "Permits for the token at 0x4da2...70f5 do not work for this account",
-          "id": "stakedaavev3-4da27a54-signed-shortcut-lost:verifying",
+          "id": "stakedaavev3-4da27a54-signed-shortcut-lost:verifying:signing",
           "level": "info",
           "params": {
             "Name": "Aave",
@@ -3407,7 +3262,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "stakedaavev3-4da27a54-signed-shortcut-lost": {
@@ -3432,6 +3287,7 @@
           "impact": "liveness",
           "pattern": "PQ-19",
           "pattern_words": "A signed shortcut (a permit, a signed order, a relayed call) stops working for an account with real code; the direct call still works.",
+          "permit": true,
           "project": "Aave",
           "severity": "INFORMATIONAL",
           "status": "confirmed",
@@ -3465,7 +3321,7 @@
           "depends_on": [],
           "finding": "safe-9fc3dc01-safe-owner-ecdsa-keys",
           "headline": "This wallet's owners sign with keys a quantum computer could forge",
-          "id": "safe-9fc3dc01-safe-owner-ecdsa-keys:self",
+          "id": "safe-9fc3dc01-safe-owner-ecdsa-keys:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -3498,7 +3354,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -3552,7 +3408,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3578,7 +3434,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3604,7 +3460,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -3634,7 +3490,7 @@
           ],
           "finding": "contract-c448f7d8-fixed-signer",
           "headline": "A contract trusts this account's key and cannot replace it",
-          "id": "contract-c448f7d8-fixed-signer:self",
+          "id": "contract-c448f7d8-fixed-signer:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -3668,7 +3524,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3716,14 +3572,14 @@
     "expect": {
       "alerts": [
         {
-          "action": "Before turning this key off, move out what depends on it there. The registry card says what.",
-          "body": "As of 2026-11-18, the contract at 0xc448...2c6b accepts signatures only from this account as its signer, and nothing can replace that key. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
+          "action": "Before turning this key off, make sure nothing still needs its signatures there.",
+          "body": "As of 2026-11-18, the contract at 0xc448...2c6b accepts signatures only from this account as its signer, and nothing can replace that key. With the key off, under EIP-8151 (a draft), what it signs there would stop for good.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "contract-c448f7d8-fixed-signer",
-          "headline": "The contract cannot replace this key: act there before turning it off",
-          "id": "contract-c448f7d8-fixed-signer:self",
+          "headline": "Signing for the contract would stop for good once this key is off",
+          "id": "contract-c448f7d8-fixed-signer:self:migration",
           "level": "warning",
           "params": {
             "Name": "The contract",
@@ -3742,10 +3598,10 @@
             "kind": "party",
             "role": "signer"
           },
-          "rev": "ad768bb6d17c",
-          "rule": "party-migrate-fixed",
+          "rev": "92d284456b92",
+          "rule": "party-migrate-fixed-liveness",
           "surface": "migration",
-          "template": "party-migrate-fixed",
+          "template": "party-migrate-fixed-liveness",
           "when": "before-key-off"
         }
       ],
@@ -3757,7 +3613,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3813,7 +3669,7 @@
           ],
           "finding": "contract-215e278c-rotate-signer-before-migrating",
           "headline": "This account administers a contract with a registry finding",
-          "id": "contract-215e278c-rotate-signer-before-migrating:self",
+          "id": "contract-215e278c-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -3847,7 +3703,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-215e278c-rotate-signer-before-migrating": {
@@ -3901,7 +3757,7 @@
           ],
           "finding": "paymentchannels-d60eea94-signature-rechecked",
           "headline": "Signatures this key gave at the contract could stop counting",
-          "id": "paymentchannels-d60eea94-signature-rechecked:self",
+          "id": "paymentchannels-d60eea94-signature-rechecked:self:migration",
           "level": "warning",
           "params": {
             "Name": "The contract",
@@ -3935,7 +3791,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "paymentchannels-d60eea94-signature-rechecked": {
@@ -3990,7 +3846,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -4018,7 +3874,7 @@
           ],
           "finding": "contract-fd1e02b4-fixed-gas-recovery",
           "headline": "This account would stop working if EIP-8151 activates",
-          "id": "contract-fd1e02b4-fixed-gas-recovery:self",
+          "id": "contract-fd1e02b4-fixed-gas-recovery:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
@@ -4051,7 +3907,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -4102,38 +3958,7 @@
   },
   {
     "expect": {
-      "alerts": [
-        {
-          "action": "Nothing to do today. Before you turn this key off, move this balance to an account the old key does not control, unless EIP-8151 is active.",
-          "body": "The token at 0x6b17...1d0f accepts permits signed with ECDSA only. If EIP-8151 (a draft) is active when you turn this key off, permits stop and plain approvals still work. If not, the old key could still sign permits for this balance.",
-          "depends_on": [],
-          "finding": "dai-6b175474-permit-signature",
-          "headline": "A token you hold would keep accepting this account's old key",
-          "id": "dai-6b175474-permit-signature:holding",
-          "level": "info",
-          "params": {
-            "Name": "Sky",
-            "category": "quantum exposure",
-            "contract": "0x6b17...1d0f",
-            "count": "1",
-            "date": "2026-11-18",
-            "key": "0x6b17...1d0f",
-            "name": "Sky",
-            "note": "dependency",
-            "role": "key"
-          },
-          "relation": {
-            "context": "holding",
-            "key": "0x6b175474e89094c44da98b954eedeac495271d0f",
-            "kind": "contract"
-          },
-          "rev": "be7a773056ce",
-          "rule": "holding-permit",
-          "surface": "account",
-          "template": "holding-permit",
-          "when": "before-key-off"
-        }
-      ],
+      "alerts": [],
       "coverage": {
         "as_of": "2026-11-18",
         "skipped": 1,
@@ -4143,39 +3968,12 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
-      "findings": {
-        "dai-6b175474-permit-signature": {
-          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
-          "as_of": "2026-11-18",
-          "category": "quantum-exposure",
-          "category_name": "Forgeable by a quantum computer",
-          "contract_name": "Dai",
-          "copies": 1,
-          "evidence": {
-            "by": [
-              "ai-assisted"
-            ],
-            "level": "source",
-            "reviews": 2
-          },
-          "id": "dai-6b175474-permit-signature",
-          "impact": "funds-loss",
-          "pattern": "PQ-1",
-          "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
-          "project": "Sky",
-          "severity": "HIGH",
-          "status": "confirmed",
-          "team_action": "Tell holders to move their DAI to a fresh address when they move their account to post-quantum keys.",
-          "title": "DAI permits stay forgeable for holders even after they migrate their accounts",
-          "token": true,
-          "what_happens": "DAI's permit gives a spender an unlimited allowance when the signature recovers to the holder with ECDSA; it has no other signature check. A quantum attacker who recovers a holder's key can sign a permit and take that DAI, even after the holder migrates. 4.43 billion DAI are in circulation."
-        }
-      },
+      "findings": {},
       "schema": 1,
       "status": "ok",
-      "verdict": "info"
+      "verdict": "none"
     },
     "name": "a malformed holding is skipped, not fatal",
     "request": {
@@ -4200,7 +3998,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {},
       "schema": 1,
@@ -4224,11 +4022,11 @@
           "also": [
             "withdrawalverifier-022891f9-privacy-pool-groth16"
           ],
-          "body": "It relies on 2 contracts of 0xbow that check its proofs and cannot be replaced. A quantum computer could forge what they check and take the funds held here. No such computer exists today.",
+          "body": "It relies on 2 contracts of 0xbow that check proofs and cannot be replaced. A quantum computer could forge what they check and take the funds that rely on them. No such computer exists today.",
           "depends_on": [],
           "finding": "commitmentverifier-a45aca86-privacy-pool-groth16",
           "headline": "This contract relies on verifiers a quantum computer could break, with no fix",
-          "id": "commitmentverifier-a45aca86-privacy-pool-groth16:target",
+          "id": "commitmentverifier-a45aca86-privacy-pool-groth16:target:signing",
           "level": "warning",
           "params": {
             "Name": "0xbow",
@@ -4262,7 +4060,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4343,11 +4141,11 @@
             "update5g16verifier-ad61d88f-lottery-groth16",
             "withdrawg16verifier-c043865f-lottery-groth16"
           ],
-          "body": "It relies on 5 contracts of FOOM that check its proofs and cannot be replaced. A quantum computer could forge what they check and take the funds held here. No such computer exists today.",
+          "body": "It relies on 5 contracts of FOOM that check proofs and cannot be replaced. A quantum computer could forge what they check and take the funds that rely on them. No such computer exists today.",
           "depends_on": [],
           "finding": "update11g16verifier-dbf505b7-lottery-groth16",
           "headline": "This contract relies on verifiers a quantum computer could break, with no fix",
-          "id": "update11g16verifier-dbf505b7-lottery-groth16:target",
+          "id": "update11g16verifier-dbf505b7-lottery-groth16:target:signing",
           "level": "warning",
           "params": {
             "Name": "FOOM",
@@ -4381,7 +4179,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "update11g16verifier-dbf505b7-lottery-groth16": {
@@ -4534,7 +4332,7 @@
           "depends_on": [],
           "finding": "gpv2settlement-9008d19f-cow-order-sig-scheme-select",
           "headline": "Revoke the approval to CoW Protocol before turning this key off",
-          "id": "gpv2settlement-9008d19f-cow-order-sig-scheme-select:approved",
+          "id": "gpv2settlement-9008d19f-cow-order-sig-scheme-select:approved:migration",
           "level": "warning",
           "params": {
             "Name": "CoW Protocol",
@@ -4567,7 +4365,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -4634,11 +4432,11 @@
           "also": [
             "withdrawalverifier-022891f9-privacy-pool-groth16"
           ],
-          "body": "It relies on 2 contracts of 0xbow that check its proofs and cannot be replaced. A quantum computer could forge what they check and take the funds held here. No such computer exists today.",
+          "body": "It relies on 2 contracts of 0xbow that check proofs and cannot be replaced. A quantum computer could forge what they check and take the funds that rely on them. No such computer exists today.",
           "depends_on": [],
           "finding": "commitmentverifier-a45aca86-privacy-pool-groth16",
           "headline": "This contract relies on verifiers a quantum computer could break, with no fix",
-          "id": "commitmentverifier-a45aca86-privacy-pool-groth16:target",
+          "id": "commitmentverifier-a45aca86-privacy-pool-groth16:target:signing",
           "level": "warning",
           "params": {
             "Name": "0xbow",
@@ -4672,7 +4470,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "a7bce45c7459fdb9"
+        "version": "6c76e458d8135bb4"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4739,6 +4537,1232 @@
       "tx": {
         "data": "0xb6b55f250000000000000000000000000000000000000000000000000000000000000001",
         "to": "0x6818809eefce719e480a7526d76bd3e561526b46"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Move this balance to an account the old key does not control first, or wait until EIP-8151 is active.",
+          "body": "The token at 0x6b17...1d0f accepts permits signed with this account's ECDSA key. Unless EIP-8151 (a draft) is active when you turn the key off, the old key could still sign permits for this balance.",
+          "depends_on": [],
+          "finding": "dai-6b175474-permit-signature",
+          "headline": "Move this token balance before turning this key off",
+          "id": "dai-6b175474-permit-signature:holding:migration",
+          "level": "warning",
+          "params": {
+            "Name": "Sky",
+            "category": "quantum exposure",
+            "contract": "0x6b17...1d0f",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x6b17...1d0f",
+            "name": "Sky",
+            "note": "dependency",
+            "role": "key"
+          },
+          "relation": {
+            "context": "holding",
+            "key": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "kind": "contract"
+          },
+          "rev": "dc0874a94401",
+          "rule": "holding-permit-migrate",
+          "surface": "migration",
+          "template": "holding-permit-migrate",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "dai-6b175474-permit-signature": {
+          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+          "as_of": "2026-11-18",
+          "category": "quantum-exposure",
+          "category_name": "Forgeable by a quantum computer",
+          "contract_name": "Dai",
+          "copies": 1,
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "dai-6b175474-permit-signature",
+          "impact": "funds-loss",
+          "pattern": "PQ-1",
+          "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
+          "permit": true,
+          "project": "Sky",
+          "severity": "HIGH",
+          "status": "confirmed",
+          "team_action": "Tell holders to move their DAI to a fresh address when they move their account to post-quantum keys.",
+          "title": "DAI permits stay forgeable for holders even after they migrate their accounts",
+          "token": true,
+          "what_happens": "DAI's permit gives a spender an unlimited allowance when the signature recovers to the holder with ECDSA; it has no other signature check. A quantum attacker who recovers a holder's key can sign a permit and take that DAI, even after the holder migrates. 4.43 billion DAI are in circulation."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "vote-delegation tokens are not permit tokens (migrate)",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "eoa"
+      },
+      "holdings": [
+        "0xc00e94cb662c3520282e6f5717214004a7f26888",
+        "0x9813037ee2218799597d83d4a5b6f3b6778218d9",
+        "0x6b175474e89094c44da98b954eedeac495271d0f"
+      ],
+      "intent": "migrate"
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Nothing to do today. Keep this key on until what depends on it there has moved.",
+          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f accepts signatures from this account as its owner, and nothing can replace that key. If this account turned its ECDSA key off, the contract would refuse it under EIP-8151 (a draft).",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "walletsimple-bcdb686c-wallets-fixed-signers",
+          "headline": "A contract trusts this account's key and cannot replace it",
+          "id": "walletsimple-bcdb686c-wallets-fixed-signers:self:account",
+          "level": "info",
+          "params": {
+            "Name": "The contract",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0xbcdb...c78f",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x26a6...2894",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "owner"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x26a688a18cfd7a108be38f63d2b311c3c4bf2894",
+            "kind": "party",
+            "role": "owner"
+          },
+          "rev": "4def8bec2eda",
+          "rule": "party-notice-fixed",
+          "surface": "account",
+          "template": "party-notice-fixed",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "walletsimple-bcdb686c-wallets-fixed-signers": {
+          "address": "0xbcdb686c5ddb846dbc873ea3001eb560d1c9c78f",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "WalletSimple",
+          "copies": 6,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "family": "8b9aa9fc459401c3b863431efd6bfa0d",
+          "id": "walletsimple-bcdb686c-wallets-fixed-signers",
+          "impact": "funds-locked",
+          "key_fixed": true,
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Move the funds to a new wallet before the last signer still on a plain key moves its account to real code.",
+          "title": "BitGo WalletSimple locks once all 3 signers move to real code",
+          "what_happens": "A spend needs one of three fixed signers to call and another to sign with ECDSA; all three have no code today. A signer with real code can still call. Once all three accounts take real code, nobody can co-sign and the 0.1345 ETH locks."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "a fixed wallet's owner (view)",
+    "request": {
+      "account": {
+        "address": "0x26a688a18cfd7a108be38f63d2b311c3c4bf2894",
+        "state": "eoa"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Before turning this key off, move out what depends on it there. The registry card says what.",
+          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f accepts signatures only from this account as its owner, and nothing can replace that key. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "walletsimple-bcdb686c-wallets-fixed-signers",
+          "headline": "The contract cannot replace this key: act there before turning it off",
+          "id": "walletsimple-bcdb686c-wallets-fixed-signers:self:migration",
+          "level": "warning",
+          "params": {
+            "Name": "The contract",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0xbcdb...c78f",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x26a6...2894",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "owner"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x26a688a18cfd7a108be38f63d2b311c3c4bf2894",
+            "kind": "party",
+            "role": "owner"
+          },
+          "rev": "b748e73e30ee",
+          "rule": "party-migrate-fixed",
+          "surface": "migration",
+          "template": "party-migrate-fixed",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "walletsimple-bcdb686c-wallets-fixed-signers": {
+          "address": "0xbcdb686c5ddb846dbc873ea3001eb560d1c9c78f",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "WalletSimple",
+          "copies": 6,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "family": "8b9aa9fc459401c3b863431efd6bfa0d",
+          "id": "walletsimple-bcdb686c-wallets-fixed-signers",
+          "impact": "funds-locked",
+          "key_fixed": true,
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Move the funds to a new wallet before the last signer still on a plain key moves its account to real code.",
+          "title": "BitGo WalletSimple locks once all 3 signers move to real code",
+          "what_happens": "A spend needs one of three fixed signers to call and another to sign with ECDSA; all three have no code today. A signer with real code can still call. Once all three accounts take real code, nobody can co-sign and the 0.1345 ETH locks."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "a fixed wallet's owner (migrate)",
+    "request": {
+      "account": {
+        "address": "0x26a688a18cfd7a108be38f63d2b311c3c4bf2894",
+        "state": "eoa"
+      },
+      "intent": "migrate"
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Nothing to do today. Long term, plan with the other signers to move what it holds to a wallet with post-quantum signers.",
+          "body": "The contract at 0x5970...8fd2 runs what its signers approve. They sign with ECDSA keys a quantum computer could forge, this account among them, and the wallet cannot change them. No such computer exists today.",
+          "depends_on": [],
+          "finding": "contract-59708733-owner-keys",
+          "headline": "This account co-signs a wallet whose signers cannot change",
+          "id": "contract-59708733-owner-keys:self:account",
+          "level": "info",
+          "params": {
+            "Name": "The contract",
+            "category": "quantum exposure",
+            "contract": "0x5970...8fd2",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x1458...69f9",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "signer"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x1458e52d23b531df0e5a2b0d8db43d85018069f9",
+            "kind": "party",
+            "role": "signer"
+          },
+          "rev": "9bf3e78cccf9",
+          "rule": "party-wallet-fixed-signer",
+          "surface": "account",
+          "template": "party-wallet-fixed-signer",
+          "when": "long-term"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "contract-59708733-owner-keys": {
+          "address": "0x59708733fbbf64378d9293ec56b977c011a08fd2",
+          "as_of": "2026-11-18",
+          "category": "quantum-exposure",
+          "category_name": "Forgeable by a quantum computer",
+          "copies": 1,
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "executed",
+            "reviews": 2
+          },
+          "id": "contract-59708733-owner-keys",
+          "impact": "funds-loss",
+          "key_fixed": true,
+          "pattern": "PQ-12",
+          "pattern_words": "A wallet controlled by owner keys in today's scheme; a quantum computer could forge an owner's key.",
+          "severity": "MEDIUM",
+          "status": "confirmed",
+          "team_action": "Have three of the five signers move the funds to a wallet whose signers use post-quantum signatures.",
+          "title": "Unidentified multisig wallet trusts five fixed ECDSA signer keys",
+          "what_happens": "This wallet holds 44,686 ETH and 65.4M USDC and pays out when a signer sends a spend carrying ECDSA signatures of two other signers. Its five signers were set once by init, which cannot run again, so forging three of the five keys sends the funds out."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "a signer of a wallet whose signers cannot change",
+    "request": {
+      "account": {
+        "address": "0x1458e52d23b531df0e5a2b0d8db43d85018069f9",
+        "state": "eoa"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Nothing to do today. Long term, plan with the other signers to move what it holds to a wallet with post-quantum signers.",
+          "body": "Its signers sign with ECDSA keys, like any plain account, and the wallet cannot change them. A quantum computer that recovered enough of them could move what it holds. No such computer exists today.",
+          "depends_on": [],
+          "finding": "contract-59708733-owner-keys",
+          "headline": "This wallet's signers use keys a quantum computer could forge, and cannot change",
+          "id": "contract-59708733-owner-keys:self:account",
+          "level": "info",
+          "params": {
+            "Name": "The contract",
+            "category": "quantum exposure",
+            "contract": "0x5970...8fd2",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x5970...8fd2",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "key"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x59708733fbbf64378d9293ec56b977c011a08fd2",
+            "kind": "contract"
+          },
+          "rev": "1e3ca9c42b91",
+          "rule": "self-wallet-fixed-signers",
+          "surface": "account",
+          "template": "self-wallet-fixed-signers",
+          "when": "long-term"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "contract",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "contract-59708733-owner-keys": {
+          "address": "0x59708733fbbf64378d9293ec56b977c011a08fd2",
+          "as_of": "2026-11-18",
+          "category": "quantum-exposure",
+          "category_name": "Forgeable by a quantum computer",
+          "copies": 1,
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "executed",
+            "reviews": 2
+          },
+          "id": "contract-59708733-owner-keys",
+          "impact": "funds-loss",
+          "key_fixed": true,
+          "pattern": "PQ-12",
+          "pattern_words": "A wallet controlled by owner keys in today's scheme; a quantum computer could forge an owner's key.",
+          "severity": "MEDIUM",
+          "status": "confirmed",
+          "team_action": "Have three of the five signers move the funds to a wallet whose signers use post-quantum signatures.",
+          "title": "Unidentified multisig wallet trusts five fixed ECDSA signer keys",
+          "what_happens": "This wallet holds 44,686 ETH and 65.4M USDC and pays out when a signer sends a spend carrying ECDSA signatures of two other signers. Its five signers were set once by init, which cannot run again, so forging three of the five keys sends the funds out."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "a wallet whose signers cannot change",
+    "request": {
+      "account": {
+        "address": "0x59708733fbbf64378d9293ec56b977c011a08fd2",
+        "state": "contract"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Nothing to do today. Before you turn this key off, check whether the contract still uses it.",
+          "body": "As of 2026-11-18, the latest signature check on record at the contract (0xc384...f1ef) recovered this account. If the contract still trusts this key and it were turned off, the contract would refuse it under EIP-8151 (a draft).",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating",
+          "headline": "This account signed for the contract in its latest recorded check",
+          "id": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating:self:account",
+          "level": "info",
+          "params": {
+            "Name": "The contract",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0xc384...f1ef",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x1358...07ba",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "signer"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x135814617eb7c37b1ac81b0c80d828d3405d07ba",
+            "kind": "party",
+            "role": "recent"
+          },
+          "rev": "1c7c4136e6d4",
+          "rule": "party-notice-recent",
+          "surface": "account",
+          "template": "party-notice-recent",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
+          "address": "0xc384a2647894f487bde2cbc8ca0c0194a89cf1ef",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "SingletonPaymasterV7",
+          "copies": 1,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 0
+          },
+          "id": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating",
+          "impact": "liveness",
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Before a signer's account moves to real code, use removeSigner so that another key can sign in its place.",
+          "title": "SingletonPaymasterV7: replace a signer before its account moves to real code",
+          "what_happens": "SingletonPaymasterV7 checks an ECDSA signature in _validateVerifyingMode and accepts only an address on the signer list it keeps. If that account takes real code its signatures are refused; an EIP-7702 delegation keeps working. removeSigner changes who may sign."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "the latest signer on record (view)",
+    "request": {
+      "account": {
+        "address": "0x135814617eb7c37b1ac81b0c80d828d3405d07ba",
+        "state": "eoa"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Check whether the contract still uses this key, and have it replaced first if so. The registry card says how.",
+          "body": "As of 2026-11-18, the latest signature check on record at the contract (0xc384...f1ef) recovered this account. If it still trusts this key, it would refuse it once the key is off, under EIP-8151 (a draft).",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating",
+          "headline": "Check the contract before turning this key off",
+          "id": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating:self:migration",
+          "level": "warning",
+          "params": {
+            "Name": "The contract",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0xc384...f1ef",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x1358...07ba",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "signer"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x135814617eb7c37b1ac81b0c80d828d3405d07ba",
+            "kind": "party",
+            "role": "recent"
+          },
+          "rev": "3ad549c1cbdf",
+          "rule": "party-migrate-recent",
+          "surface": "migration",
+          "template": "party-migrate-recent",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
+          "address": "0xc384a2647894f487bde2cbc8ca0c0194a89cf1ef",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "SingletonPaymasterV7",
+          "copies": 1,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 0
+          },
+          "id": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating",
+          "impact": "liveness",
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Before a signer's account moves to real code, use removeSigner so that another key can sign in its place.",
+          "title": "SingletonPaymasterV7: replace a signer before its account moves to real code",
+          "what_happens": "SingletonPaymasterV7 checks an ECDSA signature in _validateVerifyingMode and accepts only an address on the signer list it keeps. If that account takes real code its signatures are refused; an EIP-7702 delegation keeps working. removeSigner changes who may sign."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "the latest signer on record (migrate)",
+    "request": {
+      "account": {
+        "address": "0x135814617eb7c37b1ac81b0c80d828d3405d07ba",
+        "state": "eoa"
+      },
+      "intent": "migrate"
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Check whether the contract still uses this key. The registry card says how to replace it.",
+          "body": "As of 2026-11-18, the latest signature check on record at the contract (0xc384...f1ef) recovered this account, and the account's key is off. If the contract still trusts it, it would refuse its signatures under EIP-8151 (a draft).",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating",
+          "headline": "The contract may no longer accept this account's key",
+          "id": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating:self:account",
+          "level": "info",
+          "params": {
+            "Name": "The contract",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0xc384...f1ef",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x1358...07ba",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "signer"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x135814617eb7c37b1ac81b0c80d828d3405d07ba",
+            "kind": "party",
+            "role": "recent"
+          },
+          "rev": "d94fffae2bcb",
+          "rule": "party-off-recent",
+          "surface": "account",
+          "template": "party-off-recent",
+          "when": "now"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "key-off",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
+          "address": "0xc384a2647894f487bde2cbc8ca0c0194a89cf1ef",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "SingletonPaymasterV7",
+          "copies": 1,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 0
+          },
+          "id": "singletonpaymasterv7-c384a264-rotate-signer-before-migrating",
+          "impact": "liveness",
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Before a signer's account moves to real code, use removeSigner so that another key can sign in its place.",
+          "title": "SingletonPaymasterV7: replace a signer before its account moves to real code",
+          "what_happens": "SingletonPaymasterV7 checks an ECDSA signature in _validateVerifyingMode and accepts only an address on the signer list it keeps. If that account takes real code its signatures are refused; an EIP-7702 delegation keeps working. removeSigner changes who may sign."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "the latest signer on record, key off",
+    "request": {
+      "account": {
+        "address": "0x135814617eb7c37b1ac81b0c80d828d3405d07ba",
+        "state": "key-off"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how.",
+          "body": "As of 2026-11-18, LayerZero at 0x0204...0775 trusts this account as its signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) LayerZero would refuse its signatures.",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "dvn-02041731-rotate-signer-before-migrating",
+          "headline": "LayerZero no longer accepts this account's key",
+          "id": "dvn-02041731-rotate-signer-before-migrating:self:account",
+          "level": "info",
+          "params": {
+            "Name": "LayerZero",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0x0204...0775",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x6e18...f744",
+            "name": "LayerZero",
+            "note": "dependency",
+            "role": "signer"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x6e18b0b10247e73b5d7539a16f6a21596c53f744",
+            "kind": "party",
+            "role": "signer"
+          },
+          "rev": "f9d19c9a3de9",
+          "rule": "party-off",
+          "surface": "account",
+          "template": "party-off",
+          "when": "now"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "key-off",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "dvn-02041731-rotate-signer-before-migrating": {
+          "address": "0x02041731cb8cbae90838bb8632c359fc0c2b0775",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "DVN",
+          "copies": 1,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "dvn-02041731-rotate-signer-before-migrating",
+          "impact": "liveness",
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "project": "LayerZero",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Replace a signer through a signed setSigner instruction in execute before that signer's account moves to real code.",
+          "title": "LayerZero DVN signers must be replaced before their accounts move to real code",
+          "what_happens": "This LayerZero DVN verifies messages only with ECDSA signatures from one of its one stored signer. If its only signer moves to real code, it stops verifying and can no longer change its signers, which needs the same signatures. An EIP-7702 delegation keeps working."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "a DVN signer whose key is off (a set that replaces itself)",
+    "request": {
+      "account": {
+        "address": "0x6e18b0b10247e73b5d7539a16f6a21596c53f744",
+        "state": "key-off"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
+          "body": "As of 2026-11-18, the contract at 0xb323...f3c5 accepts signatures only from keys it stores, and this account is its committee member. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "bridge-b323692b-rotate-signer-before-migrating",
+          "headline": "Replace this key at the contract before turning it off",
+          "id": "bridge-b323692b-rotate-signer-before-migrating:self:migration",
+          "level": "warning",
+          "params": {
+            "Name": "The contract",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0xb323...f3c5",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x1170...5c1c",
+            "name": "the contract",
+            "note": "dependency",
+            "role": "committee member"
+          },
+          "relation": {
+            "context": "self",
+            "key": "0x11703c63ad0edbd152bc963b1065d25a84915c1c",
+            "kind": "party",
+            "role": "member"
+          },
+          "rev": "8a3a0adfa196",
+          "rule": "party-migrate-locks",
+          "surface": "migration",
+          "template": "party-migrate",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "bridge-b323692b-rotate-signer-before-migrating": {
+          "address": "0xb323692b6d4db96af1f52e4499a2bd0ded9af3c5",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "Bridge",
+          "copies": 1,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "bridge-b323692b-rotate-signer-before-migrating",
+          "impact": "funds-locked",
+          "pattern": "PQ-17",
+          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Vote a new oracle set with voteForNewOracleSet, signed by six oracles, before any oracle's account moves to real code.",
+          "title": "Bridge to TON: oracles must rotate before their accounts take real code",
+          "what_happens": "This bridge to TON releases locked tokens only when six of its nine oracles sign with ECDSA; it has no owner and is not upgradeable. If four oracles take real code before a new set is voted, unlocks and oracle changes stop for good; an EIP-7702 delegation keeps working."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "a bridge oracle with no owner (migrate)",
+    "request": {
+      "account": {
+        "address": "0x11703c63ad0edbd152bc963b1065d25a84915c1c",
+        "state": "eoa"
+      },
+      "intent": "migrate"
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Move this balance to an account the old key does not control first, or wait until EIP-8151 is active.",
+          "body": "The token at 0x6b17...1d0f accepts permits signed with this account's ECDSA key. Unless EIP-8151 (a draft) is active when you turn the key off, the old key could still sign permits for this balance.",
+          "depends_on": [],
+          "finding": "dai-6b175474-permit-signature",
+          "headline": "Move this token balance before turning this key off",
+          "id": "dai-6b175474-permit-signature:holding:migration",
+          "level": "warning",
+          "params": {
+            "Name": "Sky",
+            "category": "quantum exposure",
+            "contract": "0x6b17...1d0f",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x6b17...1d0f",
+            "name": "Sky",
+            "note": "dependency",
+            "role": "key"
+          },
+          "relation": {
+            "context": "holding",
+            "key": "0x6b175474e89094c44da98b954eedeac495271d0f",
+            "kind": "contract"
+          },
+          "rev": "dc0874a94401",
+          "rule": "holding-permit-migrate",
+          "surface": "migration",
+          "template": "holding-permit-migrate",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "skipped": 2,
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "dai-6b175474-permit-signature": {
+          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+          "as_of": "2026-11-18",
+          "category": "quantum-exposure",
+          "category_name": "Forgeable by a quantum computer",
+          "contract_name": "Dai",
+          "copies": 1,
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "dai-6b175474-permit-signature",
+          "impact": "funds-loss",
+          "pattern": "PQ-1",
+          "pattern_words": "Accepts a user's signature only in today's scheme (ECDSA), which a quantum computer could forge to act for that user.",
+          "permit": true,
+          "project": "Sky",
+          "severity": "HIGH",
+          "status": "confirmed",
+          "team_action": "Tell holders to move their DAI to a fresh address when they move their account to post-quantum keys.",
+          "title": "DAI permits stay forgeable for holders even after they migrate their accounts",
+          "token": true,
+          "what_happens": "DAI's permit gives a spender an unlimited allowance when the signature recovers to the holder with ECDSA; it has no other signature check. A quantum attacker who recovers a holder's key can sign a permit and take that DAI, even after the holder migrates. 4.43 billion DAI are in circulation."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "holdings that are not strings are skipped",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "eoa"
+      },
+      "holdings": [
+        null,
+        5,
+        "0x6b175474e89094c44da98b954eedeac495271d0f"
+      ],
+      "intent": "migrate"
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Move to wallet logic that takes a post-quantum key before you turn this key off.",
+          "also": [
+            "ambireaccount7702-9701ae64-7702-own-key-only"
+          ],
+          "body": "The logic this account would run (0x5a7f...6f6d) accepts only the account's own key. With the key off, under EIP-8151 (a draft), the account could authorise nothing and what it holds would lock.",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
+          "headline": "Turning the key off with this logic would lock this account",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:migration",
+          "level": "warning",
+          "params": {
+            "Name": "Ambire",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0x66b7...e67c",
+            "count": "2",
+            "date": "2026-11-18",
+            "key": "0x5a7f...6f6d",
+            "name": "Ambire",
+            "note": "dependency",
+            "role": "key"
+          },
+          "relation": {
+            "context": "delegate",
+            "key": "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d",
+            "kind": "runs"
+          },
+          "rev": "c72b68adf1a0",
+          "rule": "own-key-migrate",
+          "surface": "migration",
+          "template": "own-key-migrate",
+          "when": "before-key-off"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "eoa",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "ambireaccount7702-66b71dc6-7702-own-key-only": {
+          "address": "0x66b71dc6f3c3ab6ffab508d9b5266f68bb39e67c",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "AmbireAccount7702",
+          "copies": 172117,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "family": "f5967d8dcd9e2017576d3f8379176e12",
+          "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
+          "impact": "funds-locked",
+          "pattern": "PQ-20",
+          "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
+          "project": "Ambire",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Tell Ambire account holders to keep the EIP-7702 delegation, or add another key with setAddrPrivilege, before taking real code.",
+          "title": "Ambire account's funds lock if it takes its wallet logic as real code",
+          "what_happens": "This account runs Ambire's wallet logic through an EIP-7702 delegation, which keeps working. The logic trusts the account's own key, and other keys only if the account adds them; it has added none. As real code it could not sign for itself, and EIP-3607 stops it sending: funds lock."
+        },
+        "ambireaccount7702-9701ae64-7702-own-key-only": {
+          "address": "0x9701ae64b07b51050934c683d35265c53c60f481",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "AmbireAccount7702",
+          "copies": 172118,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "family": "f5967d8dcd9e2017576d3f8379176e12",
+          "id": "ambireaccount7702-9701ae64-7702-own-key-only",
+          "impact": "funds-locked",
+          "pattern": "PQ-20",
+          "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
+          "project": "Ambire",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Tell Ambire account holders to keep the EIP-7702 delegation, or add another key with setAddrPrivilege, before taking real code.",
+          "title": "Ambire account's funds lock if it takes its wallet logic as real code",
+          "what_happens": "This account runs Ambire's wallet logic through an EIP-7702 delegation, which keeps working. The logic trusts the account's own key, and other keys only if the account adds them; it has added none. As real code it could not sign for itself, and EIP-3607 stops it sending: funds lock."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "warning"
+    },
+    "name": "migrating to a proxy of own-key logic",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "eoa"
+      },
+      "intent": "migrate",
+      "migration": {
+        "delegate": "0x1111111111111111111111111111111111111111",
+        "running": [
+          "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d"
+        ]
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "key-off",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {},
+      "schema": 1,
+      "status": "ok",
+      "verdict": "none"
+    },
+    "name": "a key-off account sending UNI: nothing",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "key-off"
+      },
+      "tx": {
+        "data": "0xa9059cbb0000000000000000000000002222222222222222222222222222222222222222000000000000000000000000000000000000000000000000000000000000000a",
+        "to": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984"
+      }
+    }
+  },
+  {
+    "expect": {
+      "alerts": [
+        {
+          "action": "Approve with a transaction (approve) instead of a signature.",
+          "body": "The token at 0x1f98...f984 accepts permits only with an ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) it would refuse them; a plain approval still works.",
+          "depends_on": [
+            "eip-8151"
+          ],
+          "finding": "uni-1f9840a8-signed-shortcut-lost",
+          "headline": "Permits for the token at 0x1f98...f984 do not work for this account",
+          "id": "uni-1f9840a8-signed-shortcut-lost:verifying:signing",
+          "level": "info",
+          "params": {
+            "Name": "Uniswap",
+            "category": "a key it trusts must be replaced before it is turned off",
+            "contract": "0x1f98...f984",
+            "count": "1",
+            "date": "2026-11-18",
+            "key": "0x1f98...f984",
+            "name": "Uniswap",
+            "note": "dependency",
+            "role": "key"
+          },
+          "relation": {
+            "context": "verifying",
+            "key": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+            "kind": "contract"
+          },
+          "rev": "976bb2a73c98",
+          "rule": "shortcut-off-token",
+          "surface": "signing",
+          "template": "shortcut-off-token",
+          "when": "now"
+        }
+      ],
+      "coverage": {
+        "as_of": "2026-11-18",
+        "state": "key-off",
+        "state_unknown": false
+      },
+      "dataset": {
+        "as_of": "2026-11-18",
+        "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
+        "version": "6c76e458d8135bb4"
+      },
+      "findings": {
+        "uni-1f9840a8-signed-shortcut-lost": {
+          "address": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+          "as_of": "2026-11-18",
+          "category": "migration-notice",
+          "category_name": "Check before you migrate",
+          "contract_name": "Uni",
+          "copies": 1,
+          "depends_on": [
+            "eip-8151"
+          ],
+          "evidence": {
+            "by": [
+              "ai-assisted"
+            ],
+            "level": "source",
+            "reviews": 2
+          },
+          "id": "uni-1f9840a8-signed-shortcut-lost",
+          "impact": "liveness",
+          "pattern": "PQ-19",
+          "pattern_words": "A signed shortcut (a permit, a signed order, a relayed call) stops working for an account with real code; the direct call still works.",
+          "permit": true,
+          "project": "Uniswap",
+          "severity": "INFORMATIONAL",
+          "status": "confirmed",
+          "team_action": "Tell holders that permit and delegateBySig stop once their account takes real code; direct approve and delegate keep working.",
+          "title": "UNI holders whose accounts take real code lose permit and signed delegation",
+          "token": true,
+          "what_happens": "The UNI token lets holders of its 1,000,000,000 UNI approve a spender and delegate votes by ECDSA signature (permit, delegateBySig) or by direct approve and delegate calls. A holder whose account takes real code can no longer use the signed ways; an EIP-7702 delegation keeps working."
+        }
+      },
+      "schema": 1,
+      "status": "ok",
+      "verdict": "info"
+    },
+    "name": "a key-off account signing a UNI permit",
+    "request": {
+      "account": {
+        "address": "0x000000000000000000000000000000000000beef",
+        "state": "key-off"
+      },
+      "typed_data": {
+        "addresses": [
+          "0x3333333333333333333333333333333333333333"
+        ],
+        "verifying_contract": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984"
       }
     }
   }

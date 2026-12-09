@@ -18,7 +18,8 @@ changed and why.
   running the same code (an EIP-7702 delegate, a proxy's implementation, a family's code hash); being a key the
   contract trusts (a signer, a wallet owner, a committee member); being able to fix it (`admin`, an owner that can
   replace the signer); calling it, approving it or holding it.
-- All of a wallet's needs fit in about 1.8 MB gzipped (at `main` `d02272d`: 9,567 public cards, 28,004 keys).
+- All of a wallet's needs fit in about 1.3 MB gzipped (at `main` `d02272d`: 9,341 cards that some rule can speak
+  for, 15,953 keys).
 - Every source and review entry is `by: ai-assisted`; 8,250 confirmed notices have no review entry.
 
 ## 2. Principles
@@ -129,17 +130,19 @@ The table's intent, with the caps lifted:
 
 | Relation | Situation | Level, time frame |
 |---|---|---|
-| self is a `signer`/`owner`/`member` of a PQ-17 card | turning its key off | critical if funds-locked or funds-loss, else warning: "replace this key at the contract first"; when nothing can replace the key (a fixed-signer card): critical, "act there first" |
-| same | key already off | warning, now: "the contract no longer accepts this key" (its admin replaces it, or nobody can) |
+| self is a `signer`/`owner`/`member` of a PQ-17 card | turning its key off | critical if funds-locked or funds-loss, else warning: "have this key replaced first; the card says who can" (never "the admin": many sets replace their own members); when nothing can replace the key (a fixed-signer card): critical "act there first" for funds, warning "signing there stops for good" for liveness |
+| same | key already off | warning, now: "the contract no longer accepts this key until it is replaced" (or: nobody can replace it) |
+| self is the signer of the latest signature check on record (a past transaction, not state) | any | the same levels, worded "signed for {name} in its latest recorded check; check whether it still uses this key" |
 | self signed for a PQ-15 card (signatures re-checked later) | turning its key off | warning: "settle what others hold signed by this key first" |
 | self on a PQ-19 card (signed shortcut) | any | none: the key still acts by its own call |
 | self is a `fixer` | any | info: "as its admin, read the card" |
 | delegate runs own-key-only logic (PQ-20) | turning the key off with it | critical; otherwise info "keep the delegation as it is". Never through the card's sample account itself |
 | self is or runs a fixed-gas wallet (PQ-14, CRITICAL) | any | critical, before the fork |
-| self is, or co-owns, a Safe or wallet with ECDSA owners (PQ-12) | any | info, long term (as exposed as a plain account) |
+| self is, or co-signs, a Safe or wallet with ECDSA owners (PQ-12) | any | info, long term (as exposed as a plain account); for a wallet whose signers cannot change: "plan with the other signers to move what it holds" |
 | target or holding, PQ-16 (own signature releases funds) | `eoa`, `delegated` | warning, before key-off; `key-off`/`keyed`: critical, now |
-| target, PQ-19 or PQ-21 | `key-off`, `keyed` | info, now ("approve, or use the direct call") |
-| holding a token with ECDSA-only permits (PQ-1/2 or PQ-19) | `eoa`/`delegated` | info in view, warning in migration: "if EIP-8151 is active when you turn the key off, permits stop; if not, move the balance first" (one folded line) |
+| signing a permit (verifying), PQ-19 permit token; target or verifying, PQ-19 non-token or PQ-21 | `key-off`, `keyed` | info, now ("approve, or use the direct call") |
+| holding a token whose permits this key signs (PQ-1/2, or PQ-19 when the card's signed path is a permit) | migration: warning "unless EIP-8151 is active when you turn the key off, the old key could still sign permits: move the balance first" (one folded line); key already off: info | none in the plain account view (nothing to do there) |
+| holding a PQ-19 token whose signed path is a vote delegation or a relayed call | any | none: no balance moves by it |
 | holding anything permit-related | `contract`, `unknown` | none (no key recovers to a contract; a state not read says nothing) |
 | target or component of a CRITICAL, funds-loss exposure (Tornado Cash's 19 pools, 0xbow's 12 pools, the FOOM lottery) | transact | warning, long term |
 | other quantum exposure at signing | | info for CRITICAL/HIGH, else none |
@@ -169,10 +172,12 @@ flowchart LR
   CRITICAL no-fix cards whose pools no link reaches.
 - **`pqready publish`** recomputes the diff against what is live, refuses without `--ack` when it adds a `critical`,
   changes more than 5 % of the `warning` and above, drops 20 % of the keys, brings new project names into sentences,
-  changes template words or moves a change status; refuses a release whose serial is not above the live one; signs
-  `manifest.json` (ed25519, over the exact bytes), writes `manifest.signed.json` (the manifest's text and its
-  signature in one file, so a client never pairs a manifest with another's signature), checks it against the key
-  wallets pin (`--pubkey`), and points `current` at the release with one rename.
+  changes template words or moves a change status; refuses what a pinning client would refuse (no signature unless
+  `--unsigned`, a release expiring within three days by the real clock, a serial not above the live one); signs
+  `manifest.json` (ed25519, over the exact bytes, with one or two keys while rotating), writes
+  `manifest.signed.json` (the manifest's text and its signatures in one file, so a client never pairs a manifest
+  with another's signature), checks it against the keys wallets pin (`--pubkey`), and points `current` at the
+  release with one rename. The server likewise never swaps in a release that is expired or has a lower serial.
 - **`pqready reissue`** makes a new release of an existing snapshot with a new serial and expiry: the daily job on a
   day nothing changed, and the rollback (reissue the older release, publish it; clients accept it because its serial
   is higher).
@@ -215,6 +220,12 @@ flowchart LR
   web addresses and domain-like words masked, since deployer-chosen names reach them. The anti-phishing footer is fixed in the SDK: "This is a read-only note from the public
   registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction."
 - The wallet builds "Learn more" from a pinned origin and the card's address; no URL comes from data.
+
+Key custody (open, see section 11): the key that signs releases can make any wallet that pins it say anything, at
+any level. A daily job that reissues needs that key online. Until there is a second, offline content key (TUF's
+split: an offline key signs the snapshot, an online key signs only freshness), a person should reissue and publish,
+weekly or more often, and keep the key off the build host. The envelope's signature list already lets a release
+carry the old and the new key during a rotation.
 
 ## 8. Doors left open
 
@@ -260,6 +271,15 @@ and PQ-15; own-key rules through the delegate only; one rule for ECDSA-only perm
 order signatures and approvals off the signing screens; typed data looked up by its spender and operator only;
 card texts masked; the SDK's deadlines cover storage and RPC; unknown words dropped; 0xbow's and FOOM's pools
 linked.
+
+Changed after review 2 (`.work/review-impl-2.md`): permit alerts only for cards whose signed path is a permit (774
+vote-delegation tokens had been told the old key could sign permits); permit holdings only in the migration preview
+and once the key is off, so the strip means something about the account itself; party advice without "the admin"
+(many sets replace their own members), fixed wallets under PQ-12 too, the latest signer on record worded as a past
+fact, fixed-key liveness at warning; the review line counts every covered card; `publish` refuses releases clients
+would refuse and the server never swaps one in; signature lists for rotation; the SDK restores before it refreshes
+and backs off without a snapshot too; the migration destination's code is looked up; a random differential run
+joins the parity check; masking checked by a pattern independent of the builder's list.
 
 Kept against a review: templates ship in the (signed) data, not compiled into the SDK, so wording can be fixed
 without an SDK release; wallets may override any template by id. The server also accepts a raw transaction, for
