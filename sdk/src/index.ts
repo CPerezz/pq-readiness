@@ -28,6 +28,45 @@ export function learnMoreUrl(f: Pick<Finding, 'address'>, origin: string = REGIS
   return /^0x[0-9a-fA-F]{40}$/.test(f.address) ? `${origin}#${f.address.toLowerCase()}` : origin;
 }
 
+const shortAddress = (a: string) => (a.length > 13 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
+
+/**
+ * Why this user sees the alert, from its relation, in one sentence a wallet can show under it. `labels` maps
+ * addresses to the wallet's own names (token symbols).
+ */
+export function whyText(a: Pick<Alert, 'relation' | 'finding'>, findings: Record<string, Finding>, labels?: Record<string, string>): string {
+  const f = findings[a.finding];
+  const r = a.relation;
+  const k = /^0x[0-9a-f]{64}$/.test(r.key) ? 'the code of a contract the registry lists' : shortAddress(r.key);
+  const name = f?.project || shortAddress(f?.address || '');
+  const label = (x: string) => (labels?.[x.toLowerCase()] ? `${labels[x.toLowerCase()]} (${shortAddress(x)})` : shortAddress(x));
+  switch (r.context) {
+    case 'self':
+      if (r.kind === 'party') {
+        if (r.role === 'fixer') return `This address can change ${name}.`;
+        if (r.role === 'recent') return `This address signed the latest signature check on record at ${name}.`;
+        return `This address is ${r.role === 'member' ? 'a committee member' : `a ${r.role}`} that ${name} trusts.`;
+      }
+      return r.kind === 'runs' ? `This account runs ${k === shortAddress(r.key) ? `the code of ${k}` : k}.` : 'This address is the contract the registry lists.';
+    case 'delegate':
+      return `This account runs, or would run, the logic at ${k}.`;
+    case 'new_delegate':
+      return `This transaction delegates this account to ${k}.`;
+    case 'target':
+      if (r.kind === 'component') return `This transaction calls ${k}, which relies on ${name}'s contract ${shortAddress(f?.address || '')}.`;
+      return r.via === 'recipient' ? `This transaction sends to ${k}.` : `This transaction calls ${k}.`;
+    case 'verifying':
+      return `This signature is for ${k}.`;
+    case 'approved':
+      if (r.via === 'message') return `This signature lets ${k} spend for this account.`;
+      return r.via ? `This transaction approves ${k}.` : `This account approved ${k}.`;
+    case 'holding':
+      return `This account holds ${label(r.key)}.`;
+    default:
+      return '';
+  }
+}
+
 /** Where a user reports a note that looks wrong: the registry's public issues. */
 export const REPORT_URL = 'https://github.com/ethereum/pq-chain-analysis/issues';
 
@@ -117,6 +156,11 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const RETRY_MS = 300_000;
 /** Upper bound of one refresh (manifest, snapshot, storage), so a stuck one never blocks the next. */
 const REFRESH_MS = 90_000;
+/** Largest envelope and API answer read; the snapshot's own limit is the size its signed manifest gives. */
+const ENVELOPE_MAX = 64 * 1024;
+const REPORT_MAX = 1024 * 1024;
+/** Longest life a release may claim: a later expiry is refused (a wrong clock at build would freeze clients). */
+const MAX_LIFE_MS = 30 * 86_400_000;
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s: string) => {
   const h = s.trim().replace(/^0x/, '');
@@ -288,14 +332,47 @@ class HttpError extends Error {
   }
 }
 
-async function get(f: typeof fetch, url: string, ms: number, init?: RequestInit): Promise<Response> {
-  // AbortController rather than AbortSignal.timeout, which some runtimes (React Native) lack.
+/**
+ * The body of `url` as text, within `ms` from the request to its last byte and at most `max` bytes: a host that
+ * stalls or sends without end costs a bounded wait and bounded memory. AbortController rather than
+ * AbortSignal.timeout, which some runtimes (React Native) lack.
+ */
+async function getText(f: typeof fetch, url: string, ms: number, max: number, init?: RequestInit): Promise<string> {
   const ctl = new AbortController();
+  const timedOut = new Promise<never>((_, reject) => ctl.signal.addEventListener('abort', () => reject(new Error(`${url}: timed out`))));
+  timedOut.catch(() => {});
   const timer = setTimeout(() => ctl.abort(), Math.max(1, ms));
   try {
-    const r = await f(url, { ...init, signal: ctl.signal });
+    const r = await Promise.race([f(url, { ...init, signal: ctl.signal }), timedOut]);
     if (!r.ok) throw new HttpError(`${url}: ${r.status}`, r.status);
-    return r;
+    if (Number(r.headers.get('content-length')) > max) throw new Error(`${url}: more than ${max} bytes`);
+    if (!r.body) {
+      const t = await Promise.race([r.text(), timedOut]);
+      if (t.length > max) throw new Error(`${url}: more than ${max} bytes`);
+      return t;
+    }
+    const reader = r.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let n = 0;
+    try {
+      for (;;) {
+        const { done, value } = await Promise.race([reader.read(), timedOut]);
+        if (done) break;
+        n += value.byteLength;
+        if (n > max) throw new Error(`${url}: more than ${max} bytes`);
+        chunks.push(value);
+      }
+    } catch (e) {
+      reader.cancel().catch(() => {});
+      throw e;
+    }
+    const all = new Uint8Array(n);
+    let at = 0;
+    for (const c of chunks) {
+      all.set(c, at);
+      at += c.byteLength;
+    }
+    return new TextDecoder().decode(all);
   } finally {
     clearTimeout(timer);
   }
@@ -343,7 +420,9 @@ export function createClient(o: ClientOptions): Client {
     const m: unknown = JSON.parse(text);
     if (!isManifest(m)) throw new Error('not a schema 1 snapshot manifest');
     if (m.serial < seenSerial) throw new Error(`manifest serial ${m.serial} is older than ${seenSerial}`);
-    if (!(new Date(m.expires_at).getTime() > now())) throw new Error('the dataset has expired');
+    const expires = new Date(m.expires_at).getTime();
+    if (!(expires > now())) throw new Error('the dataset has expired');
+    if (!(expires - new Date(m.built_at).getTime() <= MAX_LIFE_MS)) throw new Error('the dataset claims a life longer than 30 days');
     return m;
   }
 
@@ -354,16 +433,21 @@ export function createClient(o: ClientOptions): Client {
     return s;
   }
 
-  /** The stored snapshot, read once however many checks ask for it at the same time. */
+  /** The stored snapshot, read once however many checks ask for it at the same time, within 2 s: a storage that
+   * never answers costs one wait, not every later refresh. */
   function fromStorage(): Promise<void> {
     if (loaded || !o.storage) return Promise.resolve();
     const st = o.storage;
-    restoring ??= (async () => {
-      const [env, snap, checked] = await Promise.all([st.get('pqr.envelope'), st.get('pqr.snapshot'), st.get('pqr.checked')]);
-      if (!env || !snap || loaded) return;
-      const m = await accept(env, 0);
-      loaded = { manifest: m, snapshot: await snapshotOf(m, snap), checkedAt: Number(checked) || 0 };
-    })()
+    restoring ??= within(
+      (async () => {
+        const [env, snap, checked] = await Promise.all([st.get('pqr.envelope'), st.get('pqr.snapshot'), st.get('pqr.checked')]);
+        if (!env || !snap || loaded) return;
+        const m = await accept(env, 0);
+        loaded = { manifest: m, snapshot: await snapshotOf(m, snap), checkedAt: Number(checked) || 0 };
+      })(),
+      2000,
+      undefined
+    )
       .catch((e: unknown) => void (lastError = message(e)))
       .finally(() => (restoring = undefined));
     return restoring;
@@ -372,12 +456,12 @@ export function createClient(o: ClientOptions): Client {
   async function doRefresh(): Promise<void> {
     const stored = o.storage ? await within(o.storage.get('pqr.serial'), 2000, undefined) : undefined;
     const seen = Math.max(loaded?.manifest.serial ?? 0, Number(stored ?? 0) || 0);
-    const env = await (await get(f, join(o.base, '/v1/manifest.signed.json'), 10_000)).text();
+    const env = await getText(f, join(o.base, '/v1/manifest.signed.json'), 10_000, ENVELOPE_MAX);
     const m = await accept(env, seen);
     if (loaded && loaded.manifest.snapshot.sha256 === m.snapshot.sha256) {
       loaded = { ...loaded, manifest: m, checkedAt: now() };
     } else {
-      const st = await (await get(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60_000)).text();
+      const st = await getText(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60_000, m.snapshot.bytes);
       loaded = { manifest: m, snapshot: await snapshotOf(m, st), checkedAt: now() };
       await o.storage?.set('pqr.snapshot', st);
     }
@@ -437,7 +521,8 @@ export function createClient(o: ClientOptions): Client {
     const deadline = now() + timeoutMs;
     try {
       if (o.mode === 'api') {
-        const r = await (await get(f, join(o.base, '/v1/check'), timeoutMs, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) })).json();
+        const text = await getText(f, join(o.base, '/v1/check'), timeoutMs, REPORT_MAX, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
+        const r: unknown = JSON.parse(text);
         return isReport(r) ? capped(r) : unavailable('the server answered something that is not a report');
       }
       const l = await current(deadline);

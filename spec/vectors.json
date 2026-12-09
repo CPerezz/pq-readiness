@@ -3,20 +3,21 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. When you migrate, move to logic that takes another key before turning this one off.",
+          "action": "Nothing to do today. Before you turn this key off, make sure another key is set in this logic.",
           "also": [
             "ambireaccount7702-9701ae64-7702-own-key-only"
           ],
-          "body": "This account runs wallet logic (0x5a7f...6f6d) through an EIP-7702 delegation, and that keeps working. The logic accepts only this account's own key: if the key were turned off while the account runs it, the account could authorise nothing and what it holds would lock.",
+          "body": "This account runs wallet logic (0x5a7f...6f6d) through an EIP-7702 delegation, and that keeps working. The logic accepts the account's own key, and other keys only once the account adds them. With none added, turning the key off would leave it unable to authorise anything.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
-          "headline": "Keep this account's delegation as it is",
+          "headline": "Before turning this key off, give this account's logic another key",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Ambire",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x66b7...e67c",
             "count": "2",
@@ -31,10 +32,10 @@
             "key": "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d",
             "kind": "runs"
           },
-          "rev": "4ed783f4354b",
-          "rule": "own-key",
+          "rev": "af572866227f",
+          "rule": "own-key-check",
           "surface": "account",
-          "template": "own-key",
+          "template": "own-key-check",
           "when": "before-key-off"
         }
       ],
@@ -46,7 +47,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -69,6 +70,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -98,6 +100,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-9701ae64-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -140,6 +143,7 @@
           "level": "warning",
           "params": {
             "Name": "Sky",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x6b17...1d0f",
             "count": "2",
@@ -161,20 +165,21 @@
           "when": "before-key-off"
         },
         {
-          "action": "Move to wallet logic that takes a post-quantum key before you turn this key off.",
+          "action": "Check which keys this logic holds for this account, and add one before you turn this key off.",
           "also": [
             "ambireaccount7702-9701ae64-7702-own-key-only"
           ],
-          "body": "The logic this account would run (0x5a7f...6f6d) accepts only the account's own key. With the key off, under EIP-8151 (a draft), the account could authorise nothing and what it holds would lock.",
+          "body": "The logic this account would run (0x5a7f...6f6d) accepts the account's own key, and other keys only once the account adds them. If it has added none, with the key off, under EIP-8151 (a draft), the account could authorise nothing.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
-          "headline": "Turning the key off with this logic would lock this account",
+          "headline": "Make sure this logic has another key before turning this one off",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:migration",
           "level": "warning",
           "params": {
             "Name": "Ambire",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x66b7...e67c",
             "count": "2",
@@ -189,10 +194,10 @@
             "key": "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d",
             "kind": "runs"
           },
-          "rev": "c72b68adf1a0",
-          "rule": "own-key-migrate",
+          "rev": "237144aa113b",
+          "rule": "own-key-migrate-check",
           "surface": "migration",
-          "template": "own-key-migrate",
+          "template": "own-key-migrate-check",
           "when": "before-key-off"
         }
       ],
@@ -204,7 +209,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -227,6 +232,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -256,6 +262,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-9701ae64-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -347,7 +354,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -379,6 +386,7 @@
           "level": "info",
           "params": {
             "Name": "Sky",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x6b17...1d0f",
             "count": "1",
@@ -400,20 +408,21 @@
           "when": "now"
         },
         {
-          "action": "Point the account at logic that takes its new key, if your wallet offers it.",
+          "action": "Check which keys this logic holds for this account; your wallet can show them.",
           "also": [
             "ambireaccount7702-9701ae64-7702-own-key-only"
           ],
-          "body": "The logic this account runs (0x5a7f...6f6d) accepts only the account's own key. With the key off, under EIP-8151 (a draft), it cannot authorise anything through this logic.",
+          "body": "The logic this account runs (0x5a7f...6f6d) accepts the account's own key, and other keys only once the account adds them. If it has added none, under EIP-8151 (a draft), it cannot authorise anything through this logic.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
-          "headline": "This account's logic accepts only its own key, which is off",
+          "headline": "This account's logic needs another key now that its own is off",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Ambire",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x66b7...e67c",
             "count": "2",
@@ -428,10 +437,10 @@
             "key": "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d",
             "kind": "runs"
           },
-          "rev": "a13b6b06550f",
-          "rule": "own-key-locked",
+          "rev": "ce191829e160",
+          "rule": "own-key-locked-check",
           "surface": "account",
-          "template": "own-key-locked",
+          "template": "own-key-locked-check",
           "when": "now"
         }
       ],
@@ -443,7 +452,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -466,6 +475,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -495,6 +505,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-9701ae64-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -560,6 +571,7 @@
           "level": "info",
           "params": {
             "Name": "Sky",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x6b17...1d0f",
             "count": "1",
@@ -589,7 +601,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -650,6 +662,7 @@
           "level": "info",
           "params": {
             "Name": "Trust Wallet",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x235f...5573",
             "count": "1",
@@ -679,7 +692,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "biz-235f7d42-7702-own-key-only": {
@@ -734,11 +747,12 @@
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
-          "headline": "A contract trusts this account's key as its signer",
+          "headline": "A contract trusts this account's key as a signer",
           "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x816f...67e9",
             "count": "1",
@@ -769,7 +783,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -819,7 +833,7 @@
       "alerts": [
         {
           "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
-          "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 accepts signatures only from keys it stores, and this account is its signer. With the key off, under EIP-8151 (a draft), Orderly Network would refuse it.",
+          "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 accepts signatures only from keys it stores, and this account is a signer. With the key off, under EIP-8151 (a draft), Orderly Network would refuse it.",
           "depends_on": [
             "eip-8151"
           ],
@@ -829,6 +843,7 @@
           "level": "warning",
           "params": {
             "Name": "Orderly Network",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x816f...67e9",
             "count": "1",
@@ -859,7 +874,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -910,16 +925,17 @@
       "alerts": [
         {
           "action": "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how.",
-          "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 trusts this account as its signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) Orderly Network would refuse its signatures.",
+          "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 trusts this account as a signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) Orderly Network would refuse its signatures.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
-          "headline": "Orderly Network no longer accepts this account's key",
+          "headline": "Orderly Network would no longer accept this account's key",
           "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x816f...67e9",
             "count": "1",
@@ -950,7 +966,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -1005,11 +1021,12 @@
             "eip-8151"
           ],
           "finding": "10kworldcup-4c69dbc3-rotate-signer-before-migrating",
-          "headline": "A contract trusts this account's key as its signer",
+          "headline": "A contract trusts this account's key as a signer",
           "id": "10kworldcup-4c69dbc3-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x4c69...4858",
             "count": "1",
@@ -1040,7 +1057,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "10kworldcup-4c69dbc3-rotate-signer-before-migrating": {
@@ -1088,7 +1105,7 @@
       "alerts": [
         {
           "action": "Before turning this key off, move out what depends on it there. The registry card says what.",
-          "body": "As of 2026-11-18, Ownbit at 0x3e40...f754 accepts signatures only from this account as its owner, and nothing can replace that key. With the key off, under EIP-8151 (a draft), Ownbit would refuse it.",
+          "body": "As of 2026-11-18, Ownbit at 0x3e40...f754 trusts this account as an owner, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry card says how many.",
           "depends_on": [
             "eip-8151"
           ],
@@ -1098,6 +1115,7 @@
           "level": "warning",
           "params": {
             "Name": "Ownbit",
+            "a_role": "an owner",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x3e40...f754",
             "count": "1",
@@ -1128,7 +1146,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers": {
@@ -1188,6 +1206,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x9fc3...213e",
             "count": "1",
@@ -1217,7 +1236,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1273,6 +1292,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "an owner",
             "category": "quantum exposure",
             "contract": "0x9fc3...213e",
             "count": "1",
@@ -1303,7 +1323,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1359,6 +1379,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x225d...086e",
             "count": "2",
@@ -1388,7 +1409,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "proxy-225d3822-safe-owner-ecdsa-keys": {
@@ -1470,6 +1491,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "would break if EIP-8151 activates",
             "contract": "0xfd1e...9551",
             "count": "1",
@@ -1499,7 +1521,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1557,11 +1579,12 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "would break if EIP-8151 activates",
             "contract": "0xfd1e...9551",
             "count": "1",
             "date": "2026-11-18",
-            "key": "0x4655...a81d",
+            "key": "the code of a listed contract",
             "name": "the contract",
             "note": "dependency",
             "role": "key"
@@ -1586,7 +1609,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1647,6 +1670,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "would break if EIP-8151 activates",
             "contract": "0xfd1e...9551",
             "count": "1",
@@ -1677,7 +1701,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1737,6 +1761,7 @@
           "level": "warning",
           "params": {
             "Name": "Tornado Cash",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0xce17...557a",
             "count": "1",
@@ -1767,7 +1792,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1816,15 +1841,16 @@
     "expect": {
       "alerts": [
         {
-          "action": "If you deposit, plan to withdraw; do not keep funds here for the long term.",
-          "body": "Tornado Cash at 0xce17...557a relies on cryptography a quantum computer could break, and nothing can replace it. No such computer exists today.",
+          "action": "Do not keep funds for the long term in contracts that rely on it.",
+          "body": "Tornado Cash at 0xce17...557a relies on cryptography a quantum computer could break, and nothing can replace it. Funds that rely on it could be taken. No such computer exists today.",
           "depends_on": [],
           "finding": "verifier-ce172ce1-forged-withdraw-proof",
-          "headline": "Funds here could be taken with a quantum computer, and it cannot change",
+          "headline": "This contract checks proofs a quantum computer could forge, and cannot change",
           "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing",
           "level": "warning",
           "params": {
             "Name": "Tornado Cash",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0xce17...557a",
             "count": "1",
@@ -1855,7 +1881,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1910,7 +1936,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -1939,7 +1965,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -1969,7 +1995,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -1992,20 +2018,21 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. When you migrate, move to logic that takes another key before turning this one off.",
+          "action": "Nothing to do today. Before you turn this key off, make sure another key is set in this logic.",
           "also": [
             "ambireaccount7702-9701ae64-7702-own-key-only"
           ],
-          "body": "This account runs wallet logic (0x5a7f...6f6d) through an EIP-7702 delegation, and that keeps working. The logic accepts only this account's own key: if the key were turned off while the account runs it, the account could authorise nothing and what it holds would lock.",
+          "body": "This account runs wallet logic (0x5a7f...6f6d) through an EIP-7702 delegation, and that keeps working. The logic accepts the account's own key, and other keys only once the account adds them. With none added, turning the key off would leave it unable to authorise anything.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
-          "headline": "Keep this account's delegation as it is",
+          "headline": "Before turning this key off, give this account's logic another key",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:account",
           "level": "info",
           "params": {
             "Name": "Ambire",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x66b7...e67c",
             "count": "2",
@@ -2020,10 +2047,10 @@
             "key": "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d",
             "kind": "runs"
           },
-          "rev": "4ed783f4354b",
-          "rule": "own-key",
+          "rev": "af572866227f",
+          "rule": "own-key-check",
           "surface": "account",
-          "template": "own-key",
+          "template": "own-key-check",
           "when": "before-key-off"
         }
       ],
@@ -2035,7 +2062,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2058,6 +2085,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -2087,6 +2115,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-9701ae64-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -2119,17 +2148,18 @@
     "expect": {
       "alerts": [
         {
-          "action": "Withdraw or act there before you turn this key off.",
-          "body": "Larva Labs at 0x7bd2...6bc7 releases a user's funds or rights only on that user's ECDSA signature. If this account turned its key off, it could not act there under EIP-8151 (a draft).",
+          "action": "Before you turn this key off, read the registry card for what to finish there.",
+          "body": "Larva Labs at 0x7bd2...6bc7 accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry card says what still works without it.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "meebits-7bd29408-own-signature-only-exit",
-          "headline": "Only this account's own signature releases what it has at Larva Labs",
+          "headline": "Larva Labs takes some requests only with this account's own signature",
           "id": "meebits-7bd29408-own-signature-only-exit:target:signing",
           "level": "info",
           "params": {
             "Name": "Larva Labs",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x7bd2...6bc7",
             "count": "1",
@@ -2145,10 +2175,10 @@
             "kind": "contract",
             "via": "to"
           },
-          "rev": "753541e26777",
-          "rule": "own-signature",
+          "rev": "cb7012a669d3",
+          "rule": "own-signature-some",
           "surface": "signing",
-          "template": "own-signature",
+          "template": "own-signature-some",
           "when": "before-key-off"
         }
       ],
@@ -2160,7 +2190,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2212,17 +2242,18 @@
     "expect": {
       "alerts": [
         {
-          "action": "Ask the contract's team whether an admin can act for this account.",
-          "body": "Larva Labs at 0x7bd2...6bc7 accepts only the user's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) it could not withdraw or act there.",
+          "action": "Read the registry card for what still works there.",
+          "body": "Larva Labs at 0x7bd2...6bc7 accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry card says what still works.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "meebits-7bd29408-own-signature-only-exit",
-          "headline": "This account can no longer act at Larva Labs",
+          "headline": "Some requests at Larva Labs would not work for this account",
           "id": "meebits-7bd29408-own-signature-only-exit:target:signing",
           "level": "info",
           "params": {
             "Name": "Larva Labs",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x7bd2...6bc7",
             "count": "1",
@@ -2238,10 +2269,10 @@
             "kind": "contract",
             "via": "to"
           },
-          "rev": "c1b087bf803a",
-          "rule": "own-signature-locked",
+          "rev": "a2fb35706a65",
+          "rule": "own-signature-some-off",
           "surface": "signing",
-          "template": "own-signature-locked",
+          "template": "own-signature-some-off",
           "when": "now"
         }
       ],
@@ -2253,7 +2284,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2305,17 +2336,18 @@
     "expect": {
       "alerts": [
         {
-          "action": "Withdraw or act there before you turn this key off.",
-          "body": "Larva Labs at 0x7bd2...6bc7 releases a user's funds or rights only on that user's ECDSA signature. If this account turned its key off, it could not act there under EIP-8151 (a draft).",
+          "action": "Before you turn this key off, read the registry card for what to finish there.",
+          "body": "Larva Labs at 0x7bd2...6bc7 accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry card says what still works without it.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "meebits-7bd29408-own-signature-only-exit",
-          "headline": "Only this account's own signature releases what it has at Larva Labs",
+          "headline": "Larva Labs takes some requests only with this account's own signature",
           "id": "meebits-7bd29408-own-signature-only-exit:holding:migration",
-          "level": "warning",
+          "level": "info",
           "params": {
             "Name": "Larva Labs",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x7bd2...6bc7",
             "count": "1",
@@ -2330,10 +2362,10 @@
             "key": "0x7bd29408f11d2bfc23c34f18275bbf23bb716bc7",
             "kind": "contract"
           },
-          "rev": "89acf3eedf04",
-          "rule": "own-signature-migrate",
+          "rev": "cb7012a669d3",
+          "rule": "own-signature-some",
           "surface": "migration",
-          "template": "own-signature",
+          "template": "own-signature-some",
           "when": "before-key-off"
         }
       ],
@@ -2345,7 +2377,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2380,7 +2412,7 @@
       },
       "schema": 1,
       "status": "ok",
-      "verdict": "warning"
+      "verdict": "info"
     },
     "name": "own-signature exit held, migrate",
     "request": {
@@ -2405,7 +2437,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -2434,7 +2466,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -2456,17 +2488,18 @@
     "expect": {
       "alerts": [
         {
-          "action": "Join from an account whose key still works, if you need to.",
-          "body": "The contract at 0x7600...6341 registers users only with their ECDSA signature, and this account's key is off. Nothing it already holds is affected.",
+          "action": "Read the registry card for what can still be done there.",
+          "body": "The contract at 0x7600...6341 works for this account only with its ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) what it holds there could lock.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "dex2-7600977e-entry-by-own-signature-only",
-          "headline": "Joining the contract needs an ECDSA signature this account cannot give",
+          "headline": "Funds at the contract could be locked for this account",
           "id": "dex2-7600977e-entry-by-own-signature-only:target:signing",
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x7600...6341",
             "count": "1",
@@ -2482,10 +2515,10 @@
             "kind": "contract",
             "via": "to"
           },
-          "rev": "d5019ebe28e1",
-          "rule": "entry-off",
+          "rev": "f33060cd6258",
+          "rule": "entry-locked-off",
           "surface": "signing",
-          "template": "entry-off",
+          "template": "entry-locked-off",
           "when": "now"
         }
       ],
@@ -2497,7 +2530,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "dex2-7600977e-entry-by-own-signature-only": {
@@ -2559,6 +2592,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "signatures it checks could be voided",
             "contract": "0xaffa...f6c1",
             "count": "1",
@@ -2589,7 +2623,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "paymentchannels-affa8300-signature-rechecked": {
@@ -2654,6 +2688,7 @@
           "level": "info",
           "params": {
             "Name": "Ambire",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x66b7...e67c",
             "count": "2",
@@ -2683,7 +2718,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2706,6 +2741,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -2735,6 +2771,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-9701ae64-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -2778,6 +2815,7 @@
           "level": "info",
           "params": {
             "Name": "CoW Protocol",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x9008...ab41",
             "count": "1",
@@ -2807,7 +2845,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -2856,7 +2894,7 @@
       "alerts": [
         {
           "action": "As its admin, read the registry card before you change it or this key.",
-          "body": "This account can change Orderly Network at 0x816f...67e9. The registry lists it (a key it trusts must be replaced before it is turned off), and its card says what an admin can do.",
+          "body": "This account can change Orderly Network at 0x816f...67e9, which the registry lists. Its registry card says what an admin can do.",
           "depends_on": [
             "eip-8151"
           ],
@@ -2866,6 +2904,7 @@
           "level": "info",
           "params": {
             "Name": "Orderly Network",
+            "a_role": "an admin",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x816f...67e9",
             "count": "1",
@@ -2896,7 +2935,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -2952,7 +2991,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -2978,7 +3017,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3003,7 +3042,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3027,11 +3066,12 @@
             "eip-8151"
           ],
           "finding": "vault-816f7224-rotate-signer-before-migrating",
-          "headline": "A contract trusts this account's key as its signer",
+          "headline": "A contract trusts this account's key as a signer",
           "id": "vault-816f7224-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "Orderly Network",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x816f...67e9",
             "count": "1",
@@ -3062,7 +3102,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3167,7 +3207,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3199,7 +3239,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3228,11 +3268,12 @@
             "eip-8151"
           ],
           "finding": "stakedaavev3-4da27a54-signed-shortcut-lost",
-          "headline": "Permits for the token at 0x4da2...70f5 do not work for this account",
+          "headline": "Permits for the token at 0x4da2...70f5 would not work for this account",
           "id": "stakedaavev3-4da27a54-signed-shortcut-lost:verifying:signing",
           "level": "info",
           "params": {
             "Name": "Aave",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x4da2...70f5",
             "count": "1",
@@ -3262,7 +3303,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "stakedaavev3-4da27a54-signed-shortcut-lost": {
@@ -3325,6 +3366,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x9fc3...213e",
             "count": "1",
@@ -3354,7 +3396,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -3408,7 +3450,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3434,7 +3476,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3460,7 +3502,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3484,7 +3526,7 @@
       "alerts": [
         {
           "action": "Nothing to do today. Keep this key on until what depends on it there has moved.",
-          "body": "As of 2026-11-18, the contract at 0xc448...2c6b accepts signatures from this account as its signer, and nothing can replace that key. If this account turned its ECDSA key off, the contract would refuse it under EIP-8151 (a draft).",
+          "body": "As of 2026-11-18, the contract at 0xc448...2c6b accepts signatures from this account as a signer, and nothing can replace that key. If this account turned its ECDSA key off, the contract would refuse it under EIP-8151 (a draft).",
           "depends_on": [
             "eip-8151"
           ],
@@ -3494,6 +3536,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xc448...2c6b",
             "count": "1",
@@ -3524,7 +3567,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3573,16 +3616,17 @@
       "alerts": [
         {
           "action": "Before turning this key off, make sure nothing still needs its signatures there.",
-          "body": "As of 2026-11-18, the contract at 0xc448...2c6b accepts signatures only from this account as its signer, and nothing can replace that key. With the key off, under EIP-8151 (a draft), what it signs there would stop for good.",
+          "body": "As of 2026-11-18, the contract at 0xc448...2c6b trusts this account as a signer, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), what they sign there would stop for good.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "contract-c448f7d8-fixed-signer",
-          "headline": "Signing for the contract would stop for good once this key is off",
+          "headline": "Signing for the contract could stop for good once this key is off",
           "id": "contract-c448f7d8-fixed-signer:self:migration",
           "level": "warning",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xc448...2c6b",
             "count": "1",
@@ -3613,7 +3657,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3660,41 +3704,7 @@
   },
   {
     "expect": {
-      "alerts": [
-        {
-          "action": "As its admin, read the registry card before you change it or this key.",
-          "body": "This account can change the contract at 0x215e...1d8d. The registry lists it (a key it trusts must be replaced before it is turned off), and its card says what an admin can do.",
-          "depends_on": [
-            "eip-8151"
-          ],
-          "finding": "contract-215e278c-rotate-signer-before-migrating",
-          "headline": "This account administers a contract with a registry finding",
-          "id": "contract-215e278c-rotate-signer-before-migrating:self:account",
-          "level": "info",
-          "params": {
-            "Name": "The contract",
-            "category": "a key it trusts must be replaced before it is turned off",
-            "contract": "0x215e...1d8d",
-            "count": "1",
-            "date": "2026-11-18",
-            "key": "0x7a4a...10c3",
-            "name": "the contract",
-            "note": "dependency",
-            "role": "admin"
-          },
-          "relation": {
-            "context": "self",
-            "key": "0x7a4a50b24435de698ca3d432c019c906c1e010c3",
-            "kind": "party",
-            "role": "fixer"
-          },
-          "rev": "f07c0da77319",
-          "rule": "fixer-notice",
-          "surface": "account",
-          "template": "fixer",
-          "when": "before-key-off"
-        }
-      ],
+      "alerts": [],
       "coverage": {
         "as_of": "2026-11-18",
         "state": "eoa",
@@ -3703,42 +3713,14 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
-      "findings": {
-        "contract-215e278c-rotate-signer-before-migrating": {
-          "address": "0x215e278c44787dffd33b58311a0e9bb0657c1d8d",
-          "as_of": "2026-11-18",
-          "category": "migration-notice",
-          "category_name": "Check before you migrate",
-          "copies": 2,
-          "depends_on": [
-            "eip-8151"
-          ],
-          "evidence": {
-            "by": [
-              "ai-assisted"
-            ],
-            "level": "executed",
-            "reviews": 2
-          },
-          "family": "804b95e3b9f8855cac1af231544b59b1",
-          "id": "contract-215e278c-rotate-signer-before-migrating",
-          "impact": "liveness",
-          "pattern": "PQ-17",
-          "pattern_words": "Trusts one signing key, or a set of them; if a holder moves that account to real code, the contract refuses it until the key is replaced.",
-          "severity": "INFORMATIONAL",
-          "status": "confirmed",
-          "team_action": "Grant SIGNER_ROLE to a new key from the admin account and revoke the old one before the signer's account moves to real code.",
-          "title": "Referral Claim: grant the signer role to a new key before real code",
-          "what_happens": "This Referral Claim contract pays claims when its one SIGNER_ROLE key signs them with ECDSA. It holds 35.71 ETH, 20,647 USDT and 19,004 USDC. If that key's account takes real code, claims stop until the admin grants the role to a new key; an EIP-7702 delegation keeps working."
-        }
-      },
+      "findings": {},
       "schema": 1,
       "status": "ok",
-      "verdict": "info"
+      "verdict": "none"
     },
-    "name": "a role admin read by getRoleMember is an admin, not a key the contract trusts",
+    "name": "an account a check calls the admin is no party: an admin comes from the card's admin field",
     "request": {
       "account": {
         "address": "0x7a4a50b24435de698ca3d432c019c906c1e010c3",
@@ -3748,41 +3730,7 @@
   },
   {
     "expect": {
-      "alerts": [
-        {
-          "action": "Before you turn this key off, settle what others hold signed by this account there.",
-          "body": "The contract at 0xd60e...9cb1 checks this account's signatures again later. Under EIP-8151 (a draft), turning the key off would void the ones others still rely on.",
-          "depends_on": [
-            "eip-8151"
-          ],
-          "finding": "paymentchannels-d60eea94-signature-rechecked",
-          "headline": "Signatures this key gave at the contract could stop counting",
-          "id": "paymentchannels-d60eea94-signature-rechecked:self:migration",
-          "level": "warning",
-          "params": {
-            "Name": "The contract",
-            "category": "signatures it checks could be voided",
-            "contract": "0xd60e...9cb1",
-            "count": "1",
-            "date": "2026-11-18",
-            "key": "0x7b4c...9d84",
-            "name": "the contract",
-            "note": "dependency",
-            "role": "signer"
-          },
-          "relation": {
-            "context": "self",
-            "key": "0x7b4c1a2ec1ba718c2696923305e21e2b6a299d84",
-            "kind": "party",
-            "role": "signer"
-          },
-          "rev": "a728e9af2ba8",
-          "rule": "party-voided-migrate",
-          "surface": "migration",
-          "template": "party-voided",
-          "when": "before-key-off"
-        }
-      ],
+      "alerts": [],
       "coverage": {
         "as_of": "2026-11-18",
         "state": "eoa",
@@ -3791,42 +3739,14 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
-      "findings": {
-        "paymentchannels-d60eea94-signature-rechecked": {
-          "address": "0xd60eea947aae39e507430b30ce11f142304d9cb1",
-          "as_of": "2026-11-18",
-          "category": "voided-by-migration",
-          "category_name": "Breaks when another party migrates",
-          "contract_name": "PaymentChannels",
-          "copies": 1,
-          "depends_on": [
-            "eip-8151"
-          ],
-          "evidence": {
-            "by": [
-              "ai-assisted"
-            ],
-            "level": "source",
-            "reviews": 2
-          },
-          "id": "paymentchannels-d60eea94-signature-rechecked",
-          "impact": "funds-loss",
-          "pattern": "PQ-15",
-          "pattern_words": "Checks a signature again after others relied on it; if the signer moves its account to real code in between, whoever relied on it loses.",
-          "severity": "CRITICAL",
-          "status": "confirmed",
-          "team_action": "Settle stake commitments soon after they are signed, and deploy a version that asks stakers whose accounts have real code through ERC-1271.",
-          "title": "PaymentChannels voids staker spend once the account takes real code",
-          "what_happens": "Stakers pay with commitments they and the stake notary sign; anyone settles them later into the pool that pays claims. Settlement recovers the staker's signature again; once its account has real code, unsettled spend can no longer settle."
-        }
-      },
+      "findings": {},
       "schema": 1,
       "status": "ok",
-      "verdict": "warning"
+      "verdict": "none"
     },
-    "name": "a signer whose signatures others rely on (migrate)",
+    "name": "the account a re-checked-signature card names relies on it: no party note",
     "request": {
       "account": {
         "address": "0x7b4c1a2ec1ba718c2696923305e21e2b6a299d84",
@@ -3846,7 +3766,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3878,11 +3798,12 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "would break if EIP-8151 activates",
             "contract": "0xfd1e...9551",
             "count": "1",
             "date": "2026-11-18",
-            "key": "0x4655...a81d",
+            "key": "the code of a listed contract",
             "name": "the contract",
             "note": "dependency",
             "role": "key"
@@ -3907,7 +3828,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -3968,7 +3889,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -3998,7 +3919,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -4030,6 +3951,7 @@
           "level": "warning",
           "params": {
             "Name": "0xbow",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0xa45a...5ec6",
             "count": "2",
@@ -4060,7 +3982,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4149,6 +4071,7 @@
           "level": "warning",
           "params": {
             "Name": "FOOM",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0xdbf5...084c",
             "count": "5",
@@ -4179,7 +4102,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "update11g16verifier-dbf505b7-lottery-groth16": {
@@ -4336,6 +4259,7 @@
           "level": "warning",
           "params": {
             "Name": "CoW Protocol",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x9008...ab41",
             "count": "1",
@@ -4365,7 +4289,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -4440,6 +4364,7 @@
           "level": "warning",
           "params": {
             "Name": "0xbow",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0xa45a...5ec6",
             "count": "2",
@@ -4470,7 +4395,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4553,6 +4478,7 @@
           "level": "warning",
           "params": {
             "Name": "Sky",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x6b17...1d0f",
             "count": "1",
@@ -4582,7 +4508,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -4636,7 +4562,7 @@
       "alerts": [
         {
           "action": "Nothing to do today. Keep this key on until what depends on it there has moved.",
-          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f accepts signatures from this account as its owner, and nothing can replace that key. If this account turned its ECDSA key off, the contract would refuse it under EIP-8151 (a draft).",
+          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f accepts signatures from this account as an owner, and nothing can replace that key. If this account turned its ECDSA key off, the contract would refuse it under EIP-8151 (a draft).",
           "depends_on": [
             "eip-8151"
           ],
@@ -4646,6 +4572,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "an owner",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xbcdb...c78f",
             "count": "1",
@@ -4676,7 +4603,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "walletsimple-bcdb686c-wallets-fixed-signers": {
@@ -4726,7 +4653,7 @@
       "alerts": [
         {
           "action": "Before turning this key off, move out what depends on it there. The registry card says what.",
-          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f accepts signatures only from this account as its owner, and nothing can replace that key. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
+          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f trusts this account as an owner, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry card says how many.",
           "depends_on": [
             "eip-8151"
           ],
@@ -4736,6 +4663,7 @@
           "level": "warning",
           "params": {
             "Name": "The contract",
+            "a_role": "an owner",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xbcdb...c78f",
             "count": "1",
@@ -4766,7 +4694,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "walletsimple-bcdb686c-wallets-fixed-signers": {
@@ -4825,6 +4753,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "quantum exposure",
             "contract": "0x5970...8fd2",
             "count": "1",
@@ -4855,7 +4784,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-59708733-owner-keys": {
@@ -4908,6 +4837,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x5970...8fd2",
             "count": "1",
@@ -4937,7 +4867,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "contract-59708733-owner-keys": {
@@ -4992,6 +4922,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xc384...f1ef",
             "count": "1",
@@ -5022,7 +4953,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5080,6 +5011,7 @@
           "level": "warning",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xc384...f1ef",
             "count": "1",
@@ -5110,7 +5042,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5169,6 +5101,7 @@
           "level": "info",
           "params": {
             "Name": "The contract",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xc384...f1ef",
             "count": "1",
@@ -5199,7 +5132,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5247,16 +5180,17 @@
       "alerts": [
         {
           "action": "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how.",
-          "body": "As of 2026-11-18, LayerZero at 0x0204...0775 trusts this account as its signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) LayerZero would refuse its signatures.",
+          "body": "As of 2026-11-18, LayerZero at 0x0204...0775 trusts this account as a signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) LayerZero would refuse its signatures.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "dvn-02041731-rotate-signer-before-migrating",
-          "headline": "LayerZero no longer accepts this account's key",
+          "headline": "LayerZero would no longer accept this account's key",
           "id": "dvn-02041731-rotate-signer-before-migrating:self:account",
           "level": "info",
           "params": {
             "Name": "LayerZero",
+            "a_role": "a signer",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x0204...0775",
             "count": "1",
@@ -5287,7 +5221,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "dvn-02041731-rotate-signer-before-migrating": {
@@ -5336,7 +5270,7 @@
       "alerts": [
         {
           "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
-          "body": "As of 2026-11-18, the contract at 0xb323...f3c5 accepts signatures only from keys it stores, and this account is its committee member. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
+          "body": "As of 2026-11-18, the contract at 0xb323...f3c5 accepts signatures only from keys it stores, and this account is a committee member. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
           "depends_on": [
             "eip-8151"
           ],
@@ -5346,6 +5280,7 @@
           "level": "warning",
           "params": {
             "Name": "The contract",
+            "a_role": "a committee member",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0xb323...f3c5",
             "count": "1",
@@ -5376,7 +5311,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "bridge-b323692b-rotate-signer-before-migrating": {
@@ -5433,6 +5368,7 @@
           "level": "warning",
           "params": {
             "Name": "Sky",
+            "a_role": "a key",
             "category": "quantum exposure",
             "contract": "0x6b17...1d0f",
             "count": "1",
@@ -5463,7 +5399,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -5516,20 +5452,21 @@
     "expect": {
       "alerts": [
         {
-          "action": "Move to wallet logic that takes a post-quantum key before you turn this key off.",
+          "action": "Check which keys this logic holds for this account, and add one before you turn this key off.",
           "also": [
             "ambireaccount7702-9701ae64-7702-own-key-only"
           ],
-          "body": "The logic this account would run (0x5a7f...6f6d) accepts only the account's own key. With the key off, under EIP-8151 (a draft), the account could authorise nothing and what it holds would lock.",
+          "body": "The logic this account would run (0x5a7f...6f6d) accepts the account's own key, and other keys only once the account adds them. If it has added none, with the key off, under EIP-8151 (a draft), the account could authorise nothing.",
           "depends_on": [
             "eip-8151"
           ],
           "finding": "ambireaccount7702-66b71dc6-7702-own-key-only",
-          "headline": "Turning the key off with this logic would lock this account",
+          "headline": "Make sure this logic has another key before turning this one off",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only:delegate:migration",
           "level": "warning",
           "params": {
             "Name": "Ambire",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x66b7...e67c",
             "count": "2",
@@ -5544,10 +5481,10 @@
             "key": "0x5a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d",
             "kind": "runs"
           },
-          "rev": "c72b68adf1a0",
-          "rule": "own-key-migrate",
+          "rev": "237144aa113b",
+          "rule": "own-key-migrate-check",
           "surface": "migration",
-          "template": "own-key-migrate",
+          "template": "own-key-migrate-check",
           "when": "before-key-off"
         }
       ],
@@ -5559,7 +5496,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -5582,6 +5519,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-66b71dc6-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -5611,6 +5549,7 @@
           "family": "f5967d8dcd9e2017576d3f8379176e12",
           "id": "ambireaccount7702-9701ae64-7702-own-key-only",
           "impact": "funds-locked",
+          "other_keys": true,
           "pattern": "PQ-20",
           "pattern_words": "An account's own logic accepts only its own key; once the account has real code, those signatures stop counting.",
           "project": "Ambire",
@@ -5651,7 +5590,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {},
       "schema": 1,
@@ -5680,11 +5619,12 @@
             "eip-8151"
           ],
           "finding": "uni-1f9840a8-signed-shortcut-lost",
-          "headline": "Permits for the token at 0x1f98...f984 do not work for this account",
+          "headline": "Permits for the token at 0x1f98...f984 would not work for this account",
           "id": "uni-1f9840a8-signed-shortcut-lost:verifying:signing",
           "level": "info",
           "params": {
             "Name": "Uniswap",
+            "a_role": "a key",
             "category": "a key it trusts must be replaced before it is turned off",
             "contract": "0x1f98...f984",
             "count": "1",
@@ -5714,7 +5654,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "6c76e458d8135bb4"
+        "version": "17d0fd03af119fd3"
       },
       "findings": {
         "uni-1f9840a8-signed-shortcut-lost": {

@@ -16,7 +16,7 @@ test "$(sqlite3 "$out/registry.db" 'SELECT count(*) FROM finding')" -eq "$(wc -l
 fams=$(sqlite3 "$out/registry.db" "SELECT DISTINCT family FROM finding WHERE family IS NOT NULL AND copies > 1" | paste -sd'|' -)
 { echo code_hash,family; gzip -dc "$families" | grep -E ",($fams)\$" || true; } | gzip -9n > "$out/code_family.csv.gz"
 export SOURCE_DATE_EPOCH=1796774400   # 2026-12-09T00:00:00Z
-cargo run -q -- build --registry-db "$out/registry.db" --rules rules.toml --out "$out/data" --families "$out/code_family.csv.gz" --links links.tsv > /dev/null
+cargo run -q -- build --registry-db "$out/registry.db" --rules rules.toml --out "$out/data" --families "$out/code_family.csv.gz" --links links.tsv --facts facts.tsv > /dev/null
 r=$(ls "$out/data" | grep -v current)
 cargo run -q -- publish --data "$out/data" --release "$r" --sign-key spec/test-signing.key --pubkey "$(cat spec/test-signing.pub)" --ack --allow-stale
 rm -f "$out/data/$r/diff.json" "$out/data/$r/diff.tsv"

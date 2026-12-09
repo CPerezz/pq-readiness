@@ -64,7 +64,7 @@ logic when there is one, and the delegate rules apply to the logic the account w
 |---|---|---|---|
 | `contract` | address | the card's `contract.address` | yes |
 | `runs` | address or code hash | the card's own `code` check `target` (the delegate logic of the 74 PQ-20 cards), `proxy_of`, the family's code hashes | only for patterns decided by code (PQ-1/2/3, 7, 8, 14, 16, 19, 20, 21); state-dependent patterns as a generic `info` line; PQ-18 never |
-| `party` (role `signer`, `owner`, `member`, `fixer`) | address | a `code` check saying the address has no code (or a delegation), classified by the check's own wording and the function that returned it; `contract.admin` as `fixer` | yes; `fixer` gets "you can fix it", never "it trusts your key" |
+| `party` (role `signer`, `owner`, `member`, `recent`, `fixer`) | address | a `code` check saying the address has no code (or a delegation), classified by whole words of the check's own wording (a function name only for a wallet's owners list); `recent` for the signer of the latest signature check on record; `fixer` only from the card's `contract.admin` | yes; `fixer` gets "you can change it", never "it trusts your key" |
 | `component` | address | a `call` check of the card showing that another contract returns the card's address from a reliance function (`verifier()`, `oracle()`, `lightClient()`, ...): Tornado Cash's 19 pools rely on its verifier card; plus curated rows in `links.tsv`, each with its evidence | yes |
 
 Zero, burn and precompile addresses are never parties. Senders, relayers and sample holders of replayed
@@ -95,7 +95,7 @@ carded logic hears about the logic it runs.
 ### Alert
 
 ```json
-{ "id": "biz-235f7d42-7702-own-key-only:delegate", "rev": "3f2a…",
+{ "id": "biz-235f7d42-7702-own-key-only:delegate:account", "rev": "3f2a…",
   "level": "info", "when": "before-key-off", "surface": "account",
   "template": "delegate-own-key", "params": { "project": "Trust Wallet", "key": "0xd2e2...30fb" },
   "headline": "…", "body": "…", "action": "…",
@@ -122,7 +122,8 @@ finding reached through shared code (`runs`) is dropped when the account's own c
 pattern. A `rev` covers the folded findings too, so a new contract joining a dismissed line shows it again.
 
 Caps: `manifest.changes["eip-8151"].status` is `draft` today. While draft, an alert that depends on it is at most
-`info`, and at most `warning` in the wallet's own migration flow. `scheduled` lifts the caps; `live` turns
+`info`, and at most `warning` in the wallet's own migration flow for what turning the key off changes (time frame
+`before-key-off`). `scheduled` lifts the caps; `live` turns
 `before-fork` into `now`. A flip is a dataset update: the status and the templates' "a draft"/"would" wording both
 live in `rules.toml`, so they change in the same release.
 
@@ -136,10 +137,12 @@ The table's intent, with the caps lifted:
 | self signed for a PQ-15 card (signatures re-checked later) | turning its key off | warning: "settle what others hold signed by this key first" |
 | self on a PQ-19 card (signed shortcut) | any | none: the key still acts by its own call |
 | self is a `fixer` | any | info: "as its admin, read the card" |
-| delegate runs own-key-only logic (PQ-20) | turning the key off with it | critical; otherwise info "keep the delegation as it is". Never through the card's sample account itself |
+| delegate runs own-key-only logic (PQ-20) | turning the key off with it | critical; otherwise info "keep the delegation as it is". Never through the card's sample account itself. Logic that takes other keys once the account adds them (curated in `facts.tsv` with the card's words: Ambire, Calibur, Nexus, Kernel, ...): "make sure another key is set first", warning at most |
 | self is or runs a fixed-gas wallet (PQ-14, CRITICAL) | any | critical, before the fork |
 | self is, or co-signs, a Safe or wallet with ECDSA owners (PQ-12) | any | info, long term (as exposed as a plain account); for a wallet whose signers cannot change: "plan with the other signers to move what it holds" |
-| target or holding, PQ-16 (own signature releases funds) | `eoa`, `delegated` | warning, before key-off; `key-off`/`keyed`: critical, now |
+| target or holding, PQ-16 (own signature releases funds), funds locked or lost | `eoa`, `delegated` | warning, before key-off; `key-off`/`keyed`: critical, now |
+| same, liveness only | any | info: "some requests there need this account's own signature" |
+| target or holding, PQ-21 (entry by own signature) with funds locked | `eoa`, `delegated`: warning "withdraw first"; `key-off`: critical, now | otherwise info on entry, never "nothing is affected" |
 | signing a permit (verifying), PQ-19 permit token; target or verifying, PQ-19 non-token or PQ-21 | `key-off`, `keyed` | info, now ("approve, or use the direct call") |
 | holding a token whose permits this key signs (PQ-1/2, or PQ-19 when the card's signed path is a permit) | migration: warning "unless EIP-8151 is active when you turn the key off, the old key could still sign permits: move the balance first" (one folded line); key already off: info | none in the plain account view (nothing to do there) |
 | holding a PQ-19 token whose signed path is a vote delegation or a relayed call | any | none: no balance moves by it |
@@ -280,6 +283,14 @@ fact, fixed-key liveness at warning; the review line counts every covered card; 
 would refuse and the server never swaps one in; signature lists for rotation; the SDK restores before it refreshes
 and backs off without a snapshot too; the migration destination's code is looked up; a random differential run
 joins the parity check; masking checked by a pattern independent of the builder's list.
+
+Changed after review 3 (`.work/review-impl-3.md`, a hand sample of 80 alerts against their cards: 20 had a sentence
+the card does not back): own-key logic that takes other keys gets "make sure another key is set" (`facts.tsv`,
+curated with the card's words); an admin only from the card's `admin` field; fixed-key wording for sets ("once the
+keys it needs are off"); PQ-16 and PQ-21 by impact, without the one reassuring sentence; a code hash said as code,
+not as an address; "why you see this" and the review line in the SDK; the SDK bounds every body by time and size and
+refuses a release claiming more than 30 days; `publish` needs the pinned keys and a sane clock; the draft cap's
+migration exception only for what turning the key off changes.
 
 Kept against a review: templates ship in the (signed) data, not compiled into the SDK, so wording can be fixed
 without an SDK release; wallets may override any template by id. The server also accepts a raw transaction, for

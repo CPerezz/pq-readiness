@@ -1,0 +1,14 @@
+# Facts about published cards that the registry has no field for yet, each with the card's own words.
+# finding id<TAB>fact<TAB>evidence (the card's sentence)
+# other_keys: the card's logic takes other keys once the account adds them; the card's sample account has added none.
+ambireaccount7702-66b71dc6-7702-own-key-only	other_keys	The logic trusts the account's own key, and other keys only if the account adds them; it has added none.
+ambireaccount7702-9701ae64-7702-own-key-only	other_keys	The logic trusts the account's own key, and other keys only if the account adds them; it has added none.
+ambireaccount7702-d7974ab5-7702-own-key-only	other_keys	The logic trusts the account's own key, and other keys only if the account adds them; it has added none.
+caliburentry-ea6294f6-7702-own-key-only	other_keys	It has no registered key, so its signed calls and ERC-1271 replies count only if they recover to the account itself.
+contract-ce890746-7702-own-key-only	other_keys	It has no registered key, so its signed calls and ERC-1271 replies count only if they recover to the account itself.
+contract-1f6bd7a1-7702-own-key-only	other_keys	This account runs Nexus through an EIP-7702 delegation, and both of its signature validators accept only the account's own key.
+contract-88b94086-7702-own-key-only	other_keys	Its user operations go to the default K1MeeValidator, which, with no owner stored, accepts only ECDSA signatures of the account itself.
+contract-f36a1461-7702-own-key-only	other_keys	Signed batches run only if the signature recovers to the account itself or passes a validator it enabled.
+kernel-147c622b-7702-own-key-only	other_keys	No validator is installed, so its user operations and signatures count only if they recover to the account.
+semimodularaccount7702-a79692b6-7702-own-key-only	other_keys	No other signer or validation module is installed, so its signatures count only if ECDSA recovers the account itself.
+smartwalletentry-405c6f5a-7702-own-key-only	other_keys	It has no registered owner, so its signatures count only if they recover to the account itself.

@@ -6,11 +6,13 @@ vectors. Types: `src/model.rs` (request, report, snapshot).
 
 ## Getting the snapshot
 
-1. Fetch `/v1/manifest.signed.json`: `{ "manifest": "<text>", "sig": "<hex>" }`. Verify the Ed25519 signature over
-   the exact UTF-8 bytes of `manifest` with any pinned public key.
+1. Fetch `/v1/manifest.signed.json` (at most 64 KB): `{ "manifest": "<text>", "sigs": [{ "key": "<hex>", "sig":
+   "<hex>" }] }`. Accept it when one signature verifies (Ed25519, over the exact UTF-8 bytes of `manifest`) with one
+   of your pinned public keys.
 2. Parse the manifest. Refuse it when `schema != 1`, `layout != "snapshot"`, `serial` is lower than the highest
-   serial seen before, or `expires_at` is not in the future.
-3. Fetch `/v1/data/<manifest.snapshot.path>`; refuse it unless its SHA-256 is `manifest.snapshot.sha256`.
+   serial seen before, `expires_at` is not in the future, or it is more than 30 days after `built_at`.
+3. Fetch `/v1/data/<manifest.snapshot.path>`, reading at most `manifest.snapshot.bytes`; refuse it unless its
+   SHA-256 is `manifest.snapshot.sha256`. Bound every read by time, body included.
 4. Keep both; answer from them until a newer manifest verifies or the manifest expires (then answer
    "unavailable"). Refresh once a day; after a failure, wait (5 minutes, doubling) before trying again.
 
@@ -23,7 +25,8 @@ vectors. Types: `src/model.rs` (request, report, snapshot).
 2. **Intent.** `intent` if given; else `transact` with `tx`, `sign` with `typed_data`, else `view`.
 3. **Subjects** (key, context), all lowercase:
    - the account: `self`;
-   - in `migrate` with `migration.delegate`: that address as `delegate`, and nothing else the account runs;
+   - in `migrate` with `migration.delegate`: that address, each of `migration.running` and each of
+     `migration.code_hashes` as `delegate`, and nothing else the account runs;
      otherwise the delegate as `delegate`, and each of `account.running` and `account.code_hashes` as `delegate`
      when the state is `delegated` or `key-off`, else as `self`;
    - `tx.to`: `target`; addresses decoded from `tx.data` (`approve`, `increaseAllowance`, Permit2 `approve`:
@@ -44,12 +47,13 @@ vectors. Types: `src/model.rs` (request, report, snapshot).
 6. **Fold.** Group matches by (level, template, when, context, and the key unless the template has `fold`). In a
    group, order findings by severity (CRITICAL first) then id; the first speaks, the others go in `also`.
 7. **Words.** Parameters of the speaking finding: `name` (its project, else "the contract"; at most 32
-   characters), `Name` (its project, else "The contract"), `contract` and `key` (short addresses, `0x1234...abcd`),
-   `role` (signer, owner, committee member, admin; else "key"), `note` (else "dependency"), `category` (fixed words
-   per category, in `compose.rs`), `date` (the card's `as_of`), `count` (the group's size). With more than one
+   characters), `Name` (its project, else "The contract"), `contract` and `key` (short addresses, `0x1234...abcd`;
+   a 32-byte key is "the code of a listed contract"), `role` (signer, owner, committee member, admin; a `recent`
+   party is a signer; else "key"), `a_role` (the same with "a" or "an"), `note` (else "dependency"), `category`
+   (fixed words per category, in `compose.rs`), `date` (the card's `as_of`), `count` (the group's size). With more than one
    finding, use `headline_many`, `body_many`, `action_many` when the template has them. Fill `{param}` in one pass and
    collapse whitespace.
-8. **Ids.** `id` is `<finding>:<context>`; `rev` is the first 12 hex digits of the SHA-256 of
+8. **Ids.** `id` is `<finding>:<context>:<surface>`; `rev` is the first 12 hex digits of the SHA-256 of
    `level|when|template|finding id|severity|status|title|what_happens|team_action|<ids of the group, comma-joined>`.
 9. **Order.** By level, then severity, then finding id. `verdict` is the first alert's level, else `none` (never a
    positive state). `surface`: `migration` in `migrate`; `signing` for target, verifying, approved and new_delegate

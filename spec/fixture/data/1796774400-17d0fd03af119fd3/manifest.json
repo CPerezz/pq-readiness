@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "6c76e458d8135bb4",
+  "version": "17d0fd03af119fd3",
   "serial": 1796774400,
   "built_at": "2026-12-09T00:00:00Z",
   "expires_at": "2026-12-23T00:00:00Z",
@@ -9,9 +9,9 @@
   "registry_as_of": "2026-12-09T01:13:59+01:00",
   "layout": "snapshot",
   "snapshot": {
-    "path": "snapshot.6c76e458d8135bb4.json",
-    "sha256": "6c76e458d8135bb4157fad31090b3275a4e7e10369d8796c5c204a265d1866c5",
-    "bytes": 98068
+    "path": "snapshot.17d0fd03af119fd3.json",
+    "sha256": "17d0fd03af119fd3115470cd670911bd5ee3d6cb3081f30b4ca567914da04b2c",
+    "bytes": 97368
   },
   "changes": {
     "eip-8151": {
@@ -20,22 +20,23 @@
   },
   "counts": {
     "findings": 41,
-    "keys": 133,
+    "keys": 131,
     "links.component": 50,
     "links.contract": 40,
-    "links.party": 47,
+    "links.party": 45,
     "links.runs": 16,
-    "party.fixer": 11,
+    "party.fixer": 10,
     "party.member": 9,
     "party.owner": 15,
     "party.recent": 1,
-    "party.signer": 11,
+    "party.signer": 10,
     "variant_sets": 30
   },
   "inputs": {
+    "facts_sha256": "d20fdf3d84baaccfe88855420a6a1474b9383c08385ec7a2244faa76409b3944",
     "families_sha256": "7bbc99c42f98348d4ff432f2c793cf0e4767cba3f9ff7a3ce6fe83638075c542",
     "links_sha256": "7bb4ded02301e37521f48df8c4eaba01a8b7204484b9092016c35b12c4c464f4",
-    "rules_sha256": "8d19a46dd6b53340dd929968bfba3c60df318cacd1d3dbfb58657518af77005b",
-    "rules_version": "2026-12-09.5"
+    "rules_sha256": "a906aaa682e63e6245f867e30a53c2dc091a7248a48a681a21fdf69066267a7d",
+    "rules_version": "2026-12-09.7"
   }
 }

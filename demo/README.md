@@ -19,7 +19,7 @@ change, against Rabby `0ed467e`:
    cargo build --release
    ./target/release/pqready keygen --out .work/demo-signing.key          # prints the public key
    ./target/release/pqready build --registry-db <registry.db> --rules rules.toml --out .work/data \
-     --families <registry>/studies/eip-8151-impact/results/code_family.csv.gz --links links.tsv
+     --families <registry>/studies/eip-8151-impact/results/code_family.csv.gz --links links.tsv --facts facts.tsv
    ./target/release/pqready publish --data .work/data --release <release printed by build> \
      --sign-key .work/demo-signing.key --pubkey <public key> --ack
    ./target/release/pqready serve --data .work/data --addr 127.0.0.1:8787 --pubkey <public key>
@@ -42,7 +42,7 @@ change, against Rabby `0ed467e`:
 
 | Account or request | What Rabby shows |
 |---|---|
-| vitalik.eth (EIP-7702 to Ambire's logic) | strip: keep the delegation as it is. Key-off preview: this logic would lock the account; move the balances of the tokens whose permits the old key could still sign first |
+| vitalik.eth (EIP-7702 to Ambire's logic) | strip: before turning the key off, give this logic another key (Ambire's logic takes keys the account adds). Key-off preview: make sure another key is set; move the balances of the tokens whose permits the old key could still sign first |
 | Trust Wallet account (EIP-7702) | strip: keep the delegation; preview: this logic would lock the account with the key off |
 | Orderly swap signer | strip: a contract trusts this key; preview: have it replaced at Orderly first |
 | EF DeFi multisig (Safe, ECDSA owners) | strip: its owners sign with keys a quantum computer could forge (long term, nothing to do today); no key-off preview, a contract has no key |

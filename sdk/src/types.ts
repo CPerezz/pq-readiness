@@ -69,6 +69,8 @@ export interface Finding {
   permit?: boolean;
   /** Nothing can replace the key the card's contract trusts. */
   key_fixed?: boolean;
+  /** The card's logic takes other keys once the account adds them. */
+  other_keys?: boolean;
   as_of?: string;
   depends_on?: string[];
   evidence: { level?: string; reviews: number; by: string[] };

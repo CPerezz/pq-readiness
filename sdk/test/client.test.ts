@@ -69,6 +69,36 @@ test('refuses a manifest whose signature does not verify', async () => {
   expect(r.status).toBe('unavailable');
 });
 
+test('a host that sends headers and then stalls, or sends without end, costs a bounded wait', async () => {
+  const stalled = () => new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"schema":')) }));
+  const t0 = Date.now();
+  const api = await createClient({ base: 'https://pq.test', mode: 'api', fetch: server({ '/v1/check': stalled }).f, timeoutMs: 200 }).checkAccount(signer);
+  expect(api.status).toBe('unavailable');
+  expect(Date.now() - t0).toBeLessThan(1000);
+  const endless = () =>
+    new Response(new ReadableStream({ pull: (c) => c.enqueue(new Uint8Array(65536)) }));
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: server({ '/v1/manifest.signed.json': endless }).f, timeoutMs: 200 });
+  expect((await c.checkAccount(signer)).status).toBe('unavailable');
+  await c.refresh();
+  expect(c.status().error).toContain('more than');
+});
+
+test('a release that claims more than 30 days of life is refused', async () => {
+  const long = await release({ serial: manifest.serial + 1, expires_at: new Date(built + 40 * 86_400_000).toISOString() });
+  const r = await client(long.files).checkAccount(signer);
+  expect(r.status === 'unavailable' && r.reason).toContain('30 days');
+});
+
+test('a storage read that never answers costs one wait, not every later refresh', async () => {
+  let calls = 0;
+  const storage: Storage = { get: (k) => (calls++ === 0 ? new Promise(() => {}) : Promise.resolve(undefined)), set: async () => {} };
+  const srv = server(good);
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: srv.f, now: () => built + 1000, storage, timeoutMs: 100 });
+  await c.refresh();
+  expect(srv.calls.some((p) => p.endsWith('manifest.signed.json'))).toBe(true);
+  expect((await c.checkAccount(signer)).status).toBe('ok');
+}, 10_000);
+
 test('a cold refresh at wake-up restores the stored snapshot and asks the network only when it is due', async () => {
   const mem = new Map<string, string>();
   const storage: Storage = { get: async (k) => mem.get(k), set: async (k, v) => void mem.set(k, v) };

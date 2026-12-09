@@ -37,7 +37,7 @@ Rules a wallet should keep (they are why the demo looks the way it does):
   flow (where it is at most `warning`); once it is scheduled, `critical` marks what locks or breaks unless the user
   acts first.
 - No alert means nothing to show: never a green "safe" state. `unavailable` means "could not check", never "clear".
-- Say why the user sees it (`relation`), and how the cards were made: `provenance(alert, findings)` gives the state
+- Say why the user sees it: `whyText(alert, findings, labels)`; and how the cards were made: `provenance(alert, findings)` gives the state
   date and the review over every card a folded line covers. The registry's severity rates the contract for its
   team, not the user: keep it off the user's line. `REPORT_URL` is where a user reports a wrong note.
 - No buttons that sign, send or approve inside an alert; "Learn more" goes to the pinned registry origin only.
@@ -49,6 +49,17 @@ such as `chrome.storage.local` with `unlimitedStorage`, or IndexedDB) and looks 
 about the user leaves the device. `mode: 'api'` posts requests to the server instead, and trusts it: nothing in an
 API answer is signed.
 
+## Limits (say them when showing this)
+
+- The sentences are our templates over the registry's cards: AI-assisted, every state read on 2026-11-18, most
+  without an independent review. A hand sample of 80 alerts (review 3) found 20 with a sentence the card did not
+  back; each class it found has a rule, a vector and, where a machine can tell, an invariant, but the sample has not
+  been drawn again.
+- EIP-8151 is a draft and no key can be turned off on mainnet: everything above `info` is a preview.
+- No alert is not a clearance: the registry does not cover every contract.
+- Not decided or not built: who holds the signing key, a `notified` gate before a project's name appears, a built
+  package with types, JSON Schema next to `spec/README.md`.
+
 ## Running it
 
 ```
@@ -56,7 +67,7 @@ API answer is signed.
 uv run --with pyyaml python <registry>/tools/ingest.py <registry> registry.db
 # 2. a new release data/<serial>-<version>, with a diff against the published one; nothing is published yet
 cargo run --release -- build --registry-db registry.db --rules rules.toml --out data \
-  --families <registry>/studies/eip-8151-impact/results/code_family.csv.gz --links links.tsv
+  --families <registry>/studies/eip-8151-impact/results/code_family.csv.gz --links links.tsv --facts facts.tsv
 # 3. publish: it recomputes the diff against what is live and asks for --ack after a person read diff.json/diff.tsv
 cargo run --release -- keygen --out signing.key          # once; prints the public key wallets pin
 cargo run --release -- publish --data data --release <release> --sign-key signing.key --pubkey <hex>
@@ -82,6 +93,7 @@ files of `data/current/` (a static host maps `/v1/data/<name>` and `/v1/<name>` 
 |---|---|
 | `rules.toml` | Relevance rules, protocol-change caps, account-state indicators, every sentence users see |
 | `links.tsv` | Curated links (contracts that rely on a finding's contract where no card check shows it), each with evidence anyone can re-run |
+| `facts.tsv` | Curated facts about cards the registry has no field for yet (logic that takes other keys), each with the card's own words |
 | `src/` | `build` (registry to snapshot), `compose` (request to report), `serve`, `sign`, `dataset` |
 | `sdk/` | TypeScript client, zero dependencies: `resolve`, snapshot and API modes, the same lookup |
 | `spec/` | Fixture dataset and `vectors.json`: expected reports both implementations must give. `test-signing.key` signs the fixture only: never anything real |

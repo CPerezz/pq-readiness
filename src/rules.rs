@@ -13,7 +13,7 @@ pub const INTENTS: [&str; 4] = ["view", "transact", "sign", "migrate"];
 pub const LEVELS: [&str; 3] = ["critical", "warning", "info"];
 pub const WHENS: [&str; 4] = ["now", "before-key-off", "before-fork", "long-term"];
 pub const STATUSES: [&str; 3] = ["draft", "scheduled", "live"];
-pub const PARAMS: [&str; 9] = ["name", "Name", "contract", "key", "role", "note", "category", "date", "count"];
+pub const PARAMS: [&str; 10] = ["name", "Name", "contract", "key", "role", "a_role", "note", "category", "date", "count"];
 pub const LIMITS: [(&str, usize); 3] = [("headline", 90), ("body", 330), ("action", 170)];
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -55,6 +55,9 @@ pub struct Rule {
     /// Whether the card's signed path is a token permit; absent accepts either.
     #[serde(default)]
     pub permit: Option<bool>,
+    /// Whether the card's logic takes other keys once the account adds them; absent accepts either.
+    #[serde(default)]
+    pub other_keys: Option<bool>,
     #[serde(default)]
     pub context: Vec<String>,
     #[serde(default)]
@@ -138,7 +141,9 @@ impl Rules {
         for dep in &f.depends_on {
             match self.changes.get(dep).map(|c| c.status.as_str()).unwrap_or("draft") {
                 "draft" => {
-                    let cap = if intent == "migrate" { "warning" } else { "info" };
+                    // Turning the key off is the step the migration flow previews: only what that step changes may
+                    // stand higher there.
+                    let cap = if intent == "migrate" && when == "before-key-off" { "warning" } else { "info" };
                     if rank(&LEVELS, &level) < rank(&LEVELS, cap) {
                         level = cap.into();
                     }
@@ -152,7 +157,7 @@ impl Rules {
 
     /// Everything about a link that `variants` reads: links with equal facts get equal variants.
     pub fn facts(kind: Kind, role: Option<&str>, f: &Finding) -> String {
-        format!("{}|{role:?}|{}|{}|{}|{:?}|{}|{}|{}|{:?}", kind.as_str(), f.category, f.pattern, f.severity, f.impact, f.token, f.key_fixed, f.permit, f.depends_on)
+        format!("{}|{role:?}|{}|{}|{}|{:?}|{}|{}|{}|{}|{:?}", kind.as_str(), f.category, f.pattern, f.severity, f.impact, f.token, f.key_fixed, f.permit, f.other_keys, f.depends_on)
     }
 
     /// The disjoint request regions where a link of this kind and role to this finding becomes an alert, with the
@@ -171,6 +176,7 @@ impl Rules {
                     && r.token.is_none_or(|t| t == f.token)
                     && r.key_fixed.is_none_or(|k| k == f.key_fixed)
                     && r.permit.is_none_or(|p| p == f.permit)
+                    && r.other_keys.is_none_or(|k| k == f.other_keys)
             })
             .collect();
         let mut regions: BTreeMap<(String, String, String, String), BTreeSet<(usize, usize, usize)>> = BTreeMap::new();

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 const USAGE: &str = "pqready: post-quantum registry alerts for wallets
 
   pqready build --registry-db FILE --rules rules.toml --out DIR [--families code_family.csv.gz] [--links links.tsv]
-                [--any-branch]
+                [--facts facts.tsv] [--any-branch]
       Build a release DIR/<serial>-<version> from the registry's SQLite copy (tools/ingest.py), with a diff against
       DIR/current. Nothing is published, and no existing release is touched.
   pqready reissue --data DIR --release R
@@ -53,6 +53,7 @@ fn run() -> Result<(), String> {
                 registry_db: need(&f, "registry-db")?.into(),
                 families: f.get("families").map(PathBuf::from),
                 links: f.get("links").map(PathBuf::from),
+                facts: f.get("facts").map(PathBuf::from),
                 rules: need(&f, "rules")?.into(),
                 out: need(&f, "out")?.into(),
                 any_branch: f.contains_key("any-branch"),

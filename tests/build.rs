@@ -11,6 +11,7 @@ fn every_relation_gets_the_variants_of_its_own_link() {
         registry_db: "spec/fixture/registry.db".into(),
         families: Some("spec/fixture/code_family.csv.gz".into()),
         links: Some("links.tsv".into()),
+        facts: Some("facts.tsv".into()),
         rules: "rules.toml".into(),
         out: out.clone(),
         any_branch: false,
@@ -50,6 +51,7 @@ fn releases_are_never_rewritten_and_a_rollback_is_a_reissue() {
         registry_db: "spec/fixture/registry.db".into(),
         families: Some("spec/fixture/code_family.csv.gz".into()),
         links: Some("links.tsv".into()),
+        facts: Some("facts.tsv".into()),
         rules: "rules.toml".into(),
         out: out.clone(),
         any_branch: false,
@@ -67,11 +69,15 @@ fn releases_are_never_rewritten_and_a_rollback_is_a_reissue() {
     assert_eq!(std::fs::read(a.dir.join("manifest.signed.json")).unwrap(), published);
     assert!(Dataset::load(&out.join("current"), Some(pk)).is_ok(), "the published release still verifies");
     assert!(publish(&b.release, &[], None, true).is_err(), "an unsigned release is refused");
+    assert!(publish(&b.release, &keys, None, true).is_err(), "signing without the pinned keys to check against is refused");
+    let forever = build::reissue(&out, &a.release, 4_102_444_800).unwrap();
+    assert!(publish(&forever, &keys, Some(pk), false).is_err(), "a release that expires in 2100 is refused");
+    assert!(!out.join(&forever).join("manifest.signed.json").exists(), "and nothing is signed for it");
     assert!(publish(&b.release, &keys, Some(&"00".repeat(32)), true).is_err(), "a key wallets do not pin is refused");
     let stale = build::reissue(&out, &a.release, 1_700_000_000).unwrap();
     assert!(publish(&stale, &keys, Some(pk), false).is_err(), "an expired release is refused");
     publish(&b.release, &keys, Some(pk), true).unwrap();
-    assert!(publish(&a.release, &keys, None, true).is_err(), "an older serial is refused");
+    assert!(publish(&a.release, &keys, Some(pk), true).is_err(), "an older serial is refused");
     let back = build::reissue(&out, &a.release, pqready::real_now_secs()).unwrap();
     publish(&back, &keys, Some(pk), false).unwrap();
     let live = Dataset::load(&out.join("current"), Some(pk)).unwrap();

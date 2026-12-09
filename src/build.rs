@@ -14,6 +14,8 @@ pub struct Opts {
     pub registry_db: PathBuf,
     pub families: Option<PathBuf>,
     pub links: Option<PathBuf>,
+    /// Curated facts about cards the registry has no field for (`facts.tsv`).
+    pub facts: Option<PathBuf>,
     pub rules: PathBuf,
     pub out: PathBuf,
     /// Accept a registry database built from another branch than `main` (development only).
@@ -141,14 +143,18 @@ pub fn party_role(says: &str, func: &str, pattern: &str) -> Option<&'static str>
         return Some("recent");
     }
     let owners = ["owner 0x", "owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owners", "first owner", "second owner", "third owner", "of the owner safe", "this owner"];
-    if owners.iter().any(|w| word(&s, w)) || ["getowners", "owners", "ownersarr", "ownerat", "owneratindex"].contains(&f.as_str()) {
+    // A function that lists owners names a wallet's owners on a wallet card only (a module's getOwners can return
+    // its one recovery key).
+    if owners.iter().any(|w| word(&s, w)) || (pattern == "PQ-12" && ["getowners", "owners", "ownersarr", "ownerat", "owneratindex"].contains(&f.as_str())) {
         return Some("owner");
     }
     if has(&["signer", "signing", "signature key", "validator", "guardian", "attester", "oracle", "member", "committee", "kms", "verifier", "secret", "cosigner", "notary", "the key", "key 0x"]) {
         return Some(if has(&["validator", "guardian", "member", "committee", "attester", "oracle"]) { "member" } else { "signer" });
     }
-    if has(&["owner", "admin", "governor", "governance"]) {
-        return Some(if pattern == "PQ-12" { "owner" } else { "fixer" });
+    // A check's "owner" or "admin" is a wallet owner on a wallet card; elsewhere it names someone the card does not
+    // say the contract trusts (an admin comes from the card's own `admin` field only).
+    if pattern == "PQ-12" && has(&["owner"]) {
+        return Some("owner");
     }
     None
 }
@@ -218,7 +224,8 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
         let i = issue(&id, &address);
         // ponytail: a fixed signer from the issue slug, or a PQ-12 wallet whose card says its code and settings
         // cannot change; a registry field ("who can replace the key") would replace both.
-        let key_fixed = i.contains("fixed-signer") || (pattern == "PQ-12" && g(21).as_deref() == Some("no") && !i.contains("validator"));
+        let key_fixed = i.contains("fixed-signer")
+            || (pattern == "PQ-12" && (i.contains("walletsimple") || (g(21).as_deref() == Some("no") && !i.contains("validator"))));
         let permit = has_permit(&g(1).unwrap_or_default(), &header);
         let finding = Finding {
             id: id.clone(),
@@ -241,6 +248,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             token,
             permit,
             key_fixed,
+            other_keys: false,
             as_of: g(16),
             evidence: Evidence {
                 level: g(17),
@@ -580,7 +588,7 @@ pub fn build(o: &Opts) -> Result<Built, String> {
             families.entry(fam).or_default().push(c.finding.id.clone());
         }
     }
-    let findings: BTreeMap<String, Finding> = raw
+    let mut findings: BTreeMap<String, Finding> = raw
         .cards
         .into_iter()
         .map(|mut c| {
@@ -588,6 +596,28 @@ pub fn build(o: &Opts) -> Result<Built, String> {
             (c.finding.id.clone(), c.finding)
         })
         .collect();
+    let mut warnings = Vec::new();
+    if let Some(path) = &o.facts {
+        let bytes = read(path)?;
+        inputs.insert("facts_sha256".to_string(), sha256_hex(&bytes));
+        let text = String::from_utf8(bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        for (i, line) in text.lines().enumerate() {
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            let [fid, "other_keys", evidence] = cols[..] else {
+                return Err(format!("{}:{}: want a finding id, the fact other_keys and the card's words (tab-separated)", path.display(), i + 1));
+            };
+            if evidence.trim().is_empty() {
+                return Err(format!("{}:{}: a fact needs the card's words as evidence", path.display(), i + 1));
+            }
+            match findings.get_mut(fid) {
+                Some(f) => f.other_keys = true,
+                None => warnings.push(format!("{}:{}: {fid} is not a published card; the fact is unused", path.display(), i + 1)),
+            }
+        }
+    }
     if let Some(path) = &o.families {
         inputs.insert("families_sha256".to_string(), sha256_hex(&read(path)?));
         let file = std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
@@ -659,11 +689,12 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     let findings: BTreeMap<String, Finding> = findings.into_iter().filter(|(id, _)| used.contains(id)).collect();
     validate_texts(&rules, &findings)?;
     let relied_on: BTreeSet<&String> = relations.values().flatten().filter(|r| r.kind == Kind::Component).map(|r| &r.finding).collect();
-    let warnings: Vec<String> = findings
-        .values()
-        .filter(|f| f.category == "quantum-exposure" && f.severity == "CRITICAL" && f.impact.as_deref() == Some("funds-loss") && !relied_on.contains(&f.id))
-        .map(|f| format!("{}: no contract that relies on it is linked (links.tsv), so a deposit there is not flagged", f.id))
-        .collect();
+    warnings.extend(
+        findings
+            .values()
+            .filter(|f| f.category == "quantum-exposure" && f.severity == "CRITICAL" && f.impact.as_deref() == Some("funds-loss") && !relied_on.contains(&f.id))
+            .map(|f| format!("{}: no contract that relies on it is linked (links.tsv), so a deposit there is not flagged", f.id)),
+    );
     let index: HashMap<&String, usize> = findings.keys().enumerate().map(|(i, id)| (id, i)).collect();
     let relations: BTreeMap<String, Vec<Rel>> = relations
         .iter()
@@ -749,6 +780,8 @@ pub fn envelope(manifest: &[u8], sigs: &[(String, String)]) -> Result<Vec<u8>, S
 
 /// A release needs this much life left to be published: clients refuse an expired one.
 const MIN_LIFE_SECS: i64 = 3 * 86400;
+/// No release may claim more life than this (the SDK refuses more than 30 days too).
+const MAX_LIFE_SECS: i64 = 30 * 86400;
 
 pub struct PublishOpts<'a> {
     pub release: &'a str,
@@ -759,7 +792,8 @@ pub struct PublishOpts<'a> {
     pub ack: bool,
     /// Development: publish without a signature.
     pub unsigned: bool,
-    /// Tests and fixtures: publish a release that expires within three days (by the real clock).
+    /// Tests and fixtures: skip the checks against the real clock (expiring within three days, built in the
+    /// future, claiming more than 30 days).
     pub allow_stale: bool,
 }
 
@@ -774,8 +808,16 @@ pub fn publish(out: &Path, o: &PublishOpts) -> Result<Diff, String> {
     if o.keys.is_empty() && !o.unsigned {
         return Err("publish needs --sign-key (or --unsigned, for development)".into());
     }
-    if !o.allow_stale && ds.manifest.expires_at < crate::rfc3339(crate::real_now_secs() + MIN_LIFE_SECS) {
+    let pubkeys = match (o.keys.is_empty(), o.pubkeys) {
+        (false, None) => return Err("--sign-key needs --pubkey: the keys wallets pin, which the release must verify with".into()),
+        (_, p) => p,
+    };
+    let now = crate::real_now_secs();
+    if !o.allow_stale && ds.manifest.expires_at < crate::rfc3339(now + MIN_LIFE_SECS) {
         return Err(format!("{release} expires at {}, within three days: reissue it", ds.manifest.expires_at));
+    }
+    if !o.allow_stale && (ds.manifest.built_at > crate::rfc3339(now + 3600) || ds.manifest.expires_at > crate::rfc3339(now + MAX_LIFE_SECS)) {
+        return Err(format!("{release} was built at {} and expires at {}: not by this clock (a wrong clock or SOURCE_DATE_EPOCH)", ds.manifest.built_at, ds.manifest.expires_at));
     }
     let live = crate::dataset::Dataset::load(&out.join("current"), None).ok();
     if let Some(l) = &live {
@@ -795,10 +837,13 @@ pub fn publish(out: &Path, o: &PublishOpts) -> Result<Diff, String> {
         let sig = String::from_utf8(crate::sign::sign(k, &ds.manifest_bytes)?).map_err(|e| e.to_string())?;
         sigs.push((crate::sign::public_key(k)?, sig));
     }
-    std::fs::write(dir.join("manifest.signed.json"), envelope(&ds.manifest_bytes, &sigs)?).map_err(|e| e.to_string())?;
-    if let Some(pk) = o.pubkeys {
-        crate::dataset::Dataset::load(&dir, Some(pk)).map_err(|e| format!("the release does not verify with the key wallets pin: {e}"))?;
+    if let Some(pks) = pubkeys {
+        let pinned: Vec<&str> = pks.split(',').map(str::trim).filter(|k| !k.is_empty()).collect();
+        if !sigs.iter().any(|(_, sig)| pinned.iter().any(|k| crate::sign::verify(k, &ds.manifest_bytes, sig.as_bytes()).is_ok())) {
+            return Err("the release does not verify with any key wallets pin".into());
+        }
     }
+    std::fs::write(dir.join("manifest.signed.json"), envelope(&ds.manifest_bytes, &sigs)?).map_err(|e| e.to_string())?;
     let link = out.join(format!(".current-{}", std::process::id()));
     let _ = std::fs::remove_file(&link);
     std::os::unix::fs::symlink(release, &link).map_err(|e| e.to_string())?;
@@ -814,12 +859,14 @@ mod tests {
     fn roles_come_from_whole_words_of_the_check_never_from_a_function_name() {
         let role = "getRoleMember(bytes32,uint256)(address)";
         let cases = [
-            ("the admin account has no code", role, "PQ-19", Some("fixer")),
-            ("the admin is a plain account", role, "PQ-17", Some("fixer")),
-            ("the role admin is an account without code", role, "PQ-17", Some("fixer")),
-            ("the owner is an account with no code", role, "PQ-14", Some("fixer")),
-            ("the owner is an account without code, so it can call setSigner", "owner()(address)", "PQ-17", Some("fixer")),
-            ("the owner is an account without code, so a live key can call setSigner", "owner()(address)", "PQ-17", Some("fixer")),
+            // An admin comes from the card's `admin` field only: a check's "admin" or "owner" is no role here.
+            ("the admin account has no code", role, "PQ-19", None),
+            ("the admin is a plain account", role, "PQ-17", None),
+            ("the role admin is an account without code", role, "PQ-17", None),
+            ("the owner is an account with no code", role, "PQ-14", None),
+            ("the owner is an account without code, so it can call setSigner", "owner()(address)", "PQ-17", None),
+            ("the owner is an account without code, so a live key can call setSigner", "owner()(address)", "PQ-17", None),
+            ("that domain is owned by the account that sent the transaction", "", "PQ-19", None),
             ("the signer key is a plain account today", role, "PQ-17", Some("signer")),
             ("the platform signer's account has no code at the block", role, "PQ-17", Some("signer")),
             ("the claim signer is an account without code", "claimSigner()(address)", "PQ-17", Some("signer")),
