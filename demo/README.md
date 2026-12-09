@@ -66,8 +66,7 @@ Rabby is MIT-licensed; the patch's context lines are Rabby's code.
 | An EIP-7702 authorization to Ambire's logic | A note on Rabby's "not supported" screen: fine as a delegation; add another key to this logic before turning the key off | [note](shots/sign-auth7702.png) |
 | The server stopped | The same notes, from the stored snapshot | |
 
-Not built: a setting to turn the notes off, translations, and the approvals page (the SDK takes `approved` spenders
-for it).
+The SDK also takes `approved` spenders, for an approvals page; the demo has none.
 
 ## Changing the patch
 

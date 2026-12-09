@@ -28,7 +28,7 @@ flowchart LR
   DB --> B["pqready build"]
   IN["rules.toml, links.tsv, facts.tsv<br>code_family.csv.gz"] --> B
   B --> REL["data/&lt;serial&gt;-&lt;version&gt;/<br>manifest.json, snapshot, diff"]
-  REL -- "pqready publish<br>(a person, after the diff)" --> CUR["data/current<br>+ manifest.signed.json"]
+  REL -- "pqready publish<br>(checks the diff, signs)" --> CUR["data/current<br>+ manifest.signed.json"]
   REL -. "pqready reissue" .-> REL
   CUR --> HOST["static host or pqready serve"]
   HOST -- "manifest + snapshot, daily" --> SDK["SDK: verify, store, decide"]
@@ -148,7 +148,7 @@ EIP-7702 delegation alone keeps the key working and is never called a migration.
 
 A release is a directory `data/<serial>-<version>/`, never rewritten:
 
-- `snapshot.<hash>.json`: findings, links, variants, templates, indicators. About 11 MB, 1.3 MB gzipped.
+- `snapshot.<hash>.json`: findings, links, variants, templates, indicators. About 13 MB, 1.6 MB gzipped.
 - `manifest.json`: `serial` (grows with every build), `version` (the snapshot's hash), `built_at`, `expires_at`
   (14 days later), the snapshot's name, size and SHA-256, the status of each protocol change, and the hashes of the
   inputs so anyone can rebuild it.
@@ -173,6 +173,15 @@ wallets (`publicKeys: [old, new]`), then drop the old one.
 `data/current/<snapshot>` as `/v1/data/<snapshot>`, gzipped, with CORS open. `pqready serve` does the same and adds
 `POST /v1/check` and `GET /v1/health` (which reports `days_to_expiry`). It is stateless and logs no address.
 
+**The hosted feed.** `.github/workflows/feed.yml` does this on GitHub Pages, at
+`https://cperezz.github.io/pq-readiness`. Every 15 minutes a small job compares the live manifest's `registry_commit`,
+input hashes and expiry with the registry's `main` and this repository's files. On a change, or with less than a week
+of life left, the second job ingests the registry and builds a probe release to learn the snapshot's hash. When the
+hash differs, or the release needs renewing, it restores the live release from the site, builds against it (so the
+run summary carries the diff), publishes with `--ack` and the key in the `PQREADY_FEED_KEY` secret, and deploys the
+manifest, the new snapshot and the previous one, which clients holding the previous manifest still fetch. A push that
+changes the rules, the curated files or the code runs it at once.
+
 ## The SDK
 
 - **Snapshot mode** (default). `refresh()` restores the stored snapshot first and asks the network only when a day
@@ -190,7 +199,7 @@ wallets (`publicKeys: [old, new]`), then drop the old one.
 | Failure | Effect on users | Handling |
 |---|---|---|
 | The host is down | none | The stored snapshot answers until it expires, then `unavailable` |
-| A bad registry commit | wrong alerts | Built from `main` only; a person reads the diff; `publish` stops on new criticals and mass changes |
+| A bad registry commit | wrong alerts | Built from `main` only. `publish` stops on new criticals and mass changes until `--ack`; the feed's CI gives it, and its run summary says what changed |
 | A bad release is published | wrong alerts | Reissue the last good release and publish it: its serial is higher, so every client takes it |
 | A tampered mirror | injected text | Signature over the manifest, hash of the snapshot, pinned keys, lower serials refused |
 | A finding is withdrawn | a stale alert | The next release drops it; a snapshot lives 14 days at most |
@@ -201,9 +210,10 @@ wallets (`publicKeys: [old, new]`), then drop the old one.
 ## Privacy and security
 
 - Snapshot mode sends nothing about the user. API mode receives addresses; the server logs none and keeps no body.
-- The signing key can make every wallet that pins it say anything. Keep it off the build host. A release needs
-  renewing at least every 14 days, so until a second, offline key exists (TUF's split between content and freshness)
-  a person should reissue and publish weekly.
+- The signing key can make every wallet that pins it say anything. The feed's key is a secret of the repository's
+  `github-pages` environment, which deploys from `main` only. One step of the feed workflow reads it; the workflow
+  runs on a schedule, on a push to `main` and by hand, never for a pull request, and its job runs only GitHub's own
+  actions. Whoever can push to `main` can therefore sign. A wallet that wants its key held offline runs its own feed.
 - Text reaching a user is ours: ASCII templates with parameters limited to a reviewed project name, short addresses
   and fixed words, and a few fixed strings in the SDK (`whyText`, `provenance`, `FOOTER`). Finding texts carried for
   display have web addresses and domain-like words masked.
@@ -213,7 +223,6 @@ wallets (`publicKeys: [old, new]`), then drop the old one.
 
 ## Open decisions
 
-- **Hosting and custody.** Nobody hosts a dataset or holds a production key yet.
 - **Outreach first.** Whether an alert may name a project before its team has been told (a `notified` date per
   finding would gate it).
 

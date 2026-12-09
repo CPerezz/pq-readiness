@@ -1,0 +1,155 @@
+# The hosted feed, https://cperezz.github.io/pq-readiness: the registry's main, built with this repository's rules,
+# signed with the feed key and served on GitHub Pages. The registry's own site follows each merge to its main; this
+# follows the registry. Every 15 minutes `look` checks whether the registry's main, rules.toml, links.tsv or facts.tsv
+# moved, or the live release has less than a week left; `feed` then builds, and publishes and deploys when the
+# snapshot changed or needs renewing. CI gives publish's --ack: each run's summary says what changed.
+name: feed
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  push:
+    branches: [main]
+    paths: [rules.toml, links.tsv, facts.tsv, "src/**", Cargo.lock, .github/workflows/feed.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+env:
+  BASE: https://cperezz.github.io/pq-readiness
+  PUBKEY: 6b2ce7d76feb442b63fc782e2143286935b1c82f9073fa2d21fdf2ea5077a5bc
+  REGISTRY: https://github.com/ethereum/pq-chain-analysis
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.look.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ] \
+             && m=$(curl -fsS "$BASE/v1/manifest.signed.json?t=$(date +%s)" | jq -er .manifest); then
+            left=$(( $(date -d "$(jq -r .expires_at <<<"$m")" +%s) - $(date +%s) ))
+            head=$(git ls-remote "$REGISTRY" refs/heads/main | cut -f1)
+            ours=$(sha256sum rules.toml links.tsv facts.tsv | cut -d' ' -f1 | paste -sd' ')
+            theirs=$(jq -r '.inputs | "\(.rules_sha256) \(.links_sha256) \(.facts_sha256)"' <<<"$m")
+            if [ "$left" -gt 604800 ] && [ "$head" = "$(jq -r .registry_commit <<<"$m")" ] && [ "$ours" = "$theirs" ]; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+  feed:
+    needs: look
+    if: needs.look.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # The key is a secret of this environment, which deploys from main only.
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-again.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ hashFiles('Cargo.lock', 'src/**') }}
+          restore-keys: cargo-
+
+      - name: Build
+        id: build
+        run: |
+          cargo build --release --locked
+          git clone -q --depth 1 "$REGISTRY" registry
+          pip install -q pyyaml
+          python registry/tools/ingest.py registry "$RUNNER_TEMP/registry.db"
+          build() {
+            ./target/release/pqready build --registry-db "$RUNNER_TEMP/registry.db" --rules rules.toml \
+              --families registry/studies/eip-8151-impact/results/code_family.csv.gz \
+              --links links.tsv --facts facts.tsv --out "$1"
+          }
+          build "$RUNNER_TEMP/probe" > /dev/null
+          version=$(ls "$RUNNER_TEMP/probe" | sed 's/^[0-9]*-//')
+          mkdir data
+          if curl -fsS "$BASE/v1/manifest.signed.json?t=$(date +%s)" -o "$RUNNER_TEMP/live.json"; then
+            m=$(jq -r .manifest "$RUNNER_TEMP/live.json")
+            left=$(( $(date -d "$(jq -r .expires_at <<<"$m")" +%s) - $(date +%s) ))
+            if [ "$version" = "$(jq -r .version <<<"$m")" ] && [ "$left" -gt 604800 ] \
+               && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+              echo "The snapshot ($version) has not changed and the live release has a week left." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # The live release, so that build diffs against it and publish checks the serial
+            rel=$(jq -r '"\(.serial)-\(.version)"' <<<"$m")
+            snapshot=$(jq -r .snapshot.path <<<"$m")
+            mkdir "data/$rel"
+            jq -j .manifest "$RUNNER_TEMP/live.json" > "data/$rel/manifest.json"
+            cp "$RUNNER_TEMP/live.json" "data/$rel/manifest.signed.json"
+            curl -fsS "$BASE/v1/data/$snapshot" -o "data/$rel/$snapshot"
+            ln -s "$rel" data/current
+            echo "PREVIOUS=data/$rel/$snapshot" >> "$GITHUB_ENV"
+          fi
+          build data
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        if: steps.build.outputs.deploy == 'true'
+        env:
+          FEED_KEY: ${{ secrets.PQREADY_FEED_KEY }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/feed.key"' EXIT
+          (umask 077 && printf '%s' "$FEED_KEY" > "$RUNNER_TEMP/feed.key")
+          ./target/release/pqready publish --data data --ack --sign-key "$RUNNER_TEMP/feed.key" --pubkey "$PUBKEY" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Site
+        if: steps.build.outputs.deploy == 'true'
+        run: |
+          {
+            echo
+            jq -r '"Registry \(.registry_commit[0:9]): \(.counts.findings) findings, expires \(.expires_at)."' data/current/manifest.json
+            jq -r 'select(.against != null and (.names_added | length) > 0)
+                   | "Project names new in sentences: \(.names_added | join(", "))."' data/current/diff.json
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p site/v1/data
+          cp data/current/manifest.signed.json site/v1/
+          cp data/current/snapshot.*.json site/v1/data/
+          # The previous snapshot stays one more release, for clients that read the previous manifest
+          [ -z "$PREVIOUS" ] || cp "$PREVIOUS" site/v1/data/
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>pq-readiness feed</title>' \
+            '<p>The signed feed of <a href="https://github.com/CPerezz/pq-readiness">pq-readiness</a>:' \
+            '<a href="v1/manifest.signed.json">v1/manifest.signed.json</a>.' > site/index.html
+
+      - if: steps.build.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      # deploy-pages sometimes finds no artifact right after the upload: one more try after 30 seconds, as the
+      # registry's own pages workflow does
+      - id: deploy
+        if: steps.build.outputs.deploy == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.build.outputs.deploy == 'true' && steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy-again
+        if: steps.build.outputs.deploy == 'true' && steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4

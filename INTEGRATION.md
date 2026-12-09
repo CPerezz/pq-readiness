@@ -1,11 +1,24 @@
 # Integrating pq-readiness
 
-How to add the alerts to a wallet or an app, and how to run the server they come from. Nobody hosts a dataset yet:
-[run your own](#run-it-yourself) and point the SDK at it.
+How to add the alerts to a wallet or an app, and how to run your own feed.
+
+## The hosted feed
+
+`https://cperezz.github.io/pq-readiness` serves the two files the SDK reads, signed with this key:
+
+```
+6b2ce7d76feb442b63fc782e2143286935b1c82f9073fa2d21fdf2ea5077a5bc
+```
+
+It follows the registry's `main`. Every 15 minutes [the feed workflow](.github/workflows/feed.yml) looks for a change
+in the registry or in the rules, then rebuilds, signs and deploys, and it renews a release a week before it expires.
+CI publishes without a person reading the diff; each run's summary says what changed. The key is a secret of this
+repository's Pages environment, read by one step of that workflow. The feed has no `POST /v1/check`: for that,
+[run your own server](#run-it-yourself).
 
 ## Hook it into a wallet
 
-**1. Add the SDK.** It is not on npm yet. Build it from a checkout: ES modules and types, no runtime dependencies.
+**1. Add the SDK.** Build it from a checkout: ES modules and types, no runtime dependencies.
 
 ```sh
 git clone https://github.com/CPerezz/pq-readiness && cd pq-readiness/sdk
@@ -21,8 +34,9 @@ Rabby demo does.
 import { createClient, resolve, whyText, learnMoreUrl, FOOTER } from '@pq-readiness/client';
 
 const pq = createClient({
-  base: 'https://pq.example.org',             // the host that serves the signed snapshot
-  publicKeys: ['<Ed25519 public key, hex>'],  // pinned: other signers are refused
+  base: 'https://cperezz.github.io/pq-readiness', // the hosted feed, or your own
+  // pinned: a manifest signed by any other key is refused
+  publicKeys: ['6b2ce7d76feb442b63fc782e2143286935b1c82f9073fa2d21fdf2ea5077a5bc'],
   storage: {                                  // any async store for strings
     get: async (key) => (await chrome.storage.local.get(key))[key],
     set: (key, value) => chrome.storage.local.set({ [key]: value }),
@@ -86,7 +100,7 @@ from: one background service and one UI file.
 
 ## From any other language
 
-Ask a server, which is one request:
+Ask your own server ([Run it yourself](#run-it-yourself)), which is one request:
 
 ```sh
 curl -s http://127.0.0.1:8080/v1/check -H 'content-type: application/json' -d '{
@@ -110,8 +124,9 @@ curl -s http://127.0.0.1:8080/v1/check -H 'content-type: application/json' -d '{
 ```
 
 (Shortened where `...` stands; [spec/README.md](spec/README.md) has every field.) The server sees the address and
-nothing in its answer is signed. To keep what the SDK gives, fetch the two static files and decide on the device:
-that is one page to implement, [spec/README.md](spec/README.md), with 79 cases to pass in `spec/vectors.json`.
+nothing in its answer is signed. To keep what the SDK gives, fetch the hosted feed's two files and decide on the
+device: that is one page to implement, [spec/README.md](spec/README.md), with 79 cases to pass in
+`spec/vectors.json`.
 
 ## Run it yourself
 
@@ -153,5 +168,6 @@ A release expires after 14 days, so renew it at least weekly: build again, or wh
 `pqready reissue --data data`, which writes a new release of the live snapshot. Then publish with the same command.
 
 Any static host can serve the two files of `data/current/` under `/v1/`; `pqready serve` adds `POST /v1/check` and
-`GET /v1/health`. [ARCHITECTURE.md](ARCHITECTURE.md#releases) covers hosting, rollback, key rotation and who should
-hold the key.
+`GET /v1/health`. [The feed workflow](.github/workflows/feed.yml) does all of this on GitHub Pages: a fork that sets
+its own `BASE`, `PUBKEY` and `PQREADY_FEED_KEY` secret serves its own feed.
+[ARCHITECTURE.md](ARCHITECTURE.md#releases) covers hosting, rollback, key rotation and the key's safety.

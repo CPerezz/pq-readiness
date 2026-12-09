@@ -8,13 +8,10 @@ could forge. pq-readiness links those findings to what a wallet already knows: t
 contracts that trust its key, the tokens it holds, the transaction or message it is about to sign. It returns alerts
 ready to show: a level, a time frame, a headline and one action.
 
-- **Private.** The wallet downloads one signed snapshot a day (1.3 MB gzipped) and decides on the device. No
+- **Private.** The wallet downloads one signed snapshot a day (about 1.6 MB gzipped) and decides on the device. No
   address leaves it.
 - **Never in the way.** No call throws or blocks. When anything fails, the answer is "could not check".
 - **Small.** A TypeScript SDK with no dependencies, or one HTTP request from any language.
-
-> **Status: prototype.** Nobody hosts a dataset yet, so you [run your own](INTEGRATION.md#run-it-yourself). EIP-8151
-> is a draft: every alert that depends on it is a preview and says "would".
 
 ## What a wallet can show
 
@@ -49,15 +46,25 @@ shown as "safe".
 
 ## Integrate it
 
+The hosted feed follows the registry's `main`: CI looks every 15 minutes, then rebuilds, signs and deploys.
+
+```ts
+const pq = createClient({
+  base: 'https://cperezz.github.io/pq-readiness',
+  publicKeys: ['6b2ce7d76feb442b63fc782e2143286935b1c82f9073fa2d21fdf2ea5077a5bc'],
+  storage,
+});
+```
+
 [INTEGRATION.md](INTEGRATION.md) has the four steps to add the SDK, the five rules that keep it safe to ship, the
-one HTTP request for other languages, and how to run your own server. [AGENTS.md](AGENTS.md) orients a coding agent.
+one HTTP request for other languages, and how to run your own feed. [AGENTS.md](AGENTS.md) orients a coding agent.
 
 ## How it works
 
 ```mermaid
 flowchart LR
   R["findings registry"] --> B["pqready build<br>links + rules.toml"]
-  B --> P["pqready publish<br>a person signs the release"]
+  B --> P["pqready publish<br>checks the diff, signs"]
   P --> H["static host<br>or pqready serve"]
   H -- "signed snapshot, once a day" --> S["SDK in the wallet<br>decides on the device"]
   H -- "POST /v1/check" --> A["clients without the SDK"]
@@ -66,8 +73,9 @@ flowchart LR
 - **Build** links each finding to the addresses and code hashes it concerns (the contract, the logic an account
   delegates to, the keys a contract trusts, the pools that rely on a verifier) and resolves `rules.toml` into
   ready-made answers per link: which level, time frame and sentence, for which account state and intent.
-- **Publish** signs the release with Ed25519 after a person has read what changed. Releases are never rewritten and
-  carry a serial, so a rollback is a new release that clients accept.
+- **Publish** signs the release with Ed25519 and refuses what a client would refuse. A change that needs a person to
+  look waits for `--ack`; the feed's CI gives it and writes what changed into its run summary. Releases are never
+  rewritten and carry a serial, so a rollback is a new release that clients accept.
 - **The SDK** checks the signature and the hash, keeps the snapshot, and answers with set lookups. It holds no rule
   logic, so an old SDK cannot misread new rules. Every sentence is one of our templates with a few safe parameters;
   registry text travels as data and never enters a sentence.
@@ -76,15 +84,13 @@ flowchart LR
 
 ## Limits
 
-- The findings are the registry's: written with AI assistance from chain state read on 2026-11-18, and 8,364 of the
-  9,340 have no second review (`provenance()` says which, per alert). A hand check found 76 of 93 alerts fully backed
-  by their finding. Its causes were fixed and the check has not been repeated, so expect some that are not.
+- The findings are the registry's: written with AI assistance from chain state, most of them without a second review
+  (`provenance()` says which, per alert). A hand check found 76 of 93 alerts fully backed by their finding. Its
+  causes were fixed and the check has not been repeated, so expect some that are not.
 - EIP-8151 is a draft, and no account can turn its ECDSA key off on mainnet today.
-- No alert is not a clearance. The registry does not cover every contract, and 74 findings about a stored signer
-  name a key that `build` cannot link, so that key hears nothing.
+- No alert is not a clearance. The registry does not cover every contract, and some findings about a stored signer
+  name a key that `build` cannot link (it lists them), so that key hears nothing.
 - Ethereum mainnet only.
-- Not decided: who hosts the dataset and holds its signing key, and whether an alert may name a project before its
-  team has been told ([ARCHITECTURE.md](ARCHITECTURE.md#open-decisions)).
 
 An alert that looks wrong is a finding to correct: open an issue in the
 [registry](https://github.com/ethereum/pq-chain-analysis/issues). A fault that someone could use today, as opposed to

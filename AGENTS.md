@@ -48,6 +48,7 @@ needs no network to decide.
 | `spec/vectors.json` | 79 requests with the reports both implementations must give |
 | `spec/fixture/` | The sample release the vectors are decided on, frozen at 2026-12-09 |
 | `demo/` | Rabby patch (vendors `sdk/dist`), demo dapp, the tour that takes the screenshots |
+| `.github/workflows/feed.yml` | The hosted feed: every 15 minutes, build from the registry's `main`, publish with the feed key, deploy to GitHub Pages |
 
 ## Query it yourself
 
@@ -121,3 +122,7 @@ cargo clippy --all-targets
 - `build` refuses a registry database that was not built from the registry's `main` (`--any-branch` for development).
 - A comment that starts with `ponytail:` marks a deliberate shortcut, with its ceiling and what would replace it.
 - `demo/shots/` is written by `demo/tour.mjs`. Do not edit the images by hand.
+- The hosted feed signs with the `PQREADY_FEED_KEY` secret of the `github-pages` environment; its public key is
+  `PUBKEY` in the workflow and in INTEGRATION.md. GitHub turns off a public repository's scheduled workflows after
+  60 days without a commit, and a release expires 14 days after its last renewal: push a commit or enable the
+  workflow again in the Actions tab before then.

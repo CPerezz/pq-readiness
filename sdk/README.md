@@ -6,7 +6,7 @@ types, no runtime dependencies.
 
 ## Install
 
-Not on npm yet. From a checkout:
+From a checkout:
 
 ```sh
 cd sdk && npm install && npm pack                    # builds dist/, writes pq-readiness-client-0.1.0.tgz
@@ -31,7 +31,11 @@ const pq = createClient({ base, publicKeys, storage, verify });
 ```ts
 import { createClient, resolve, whyText, provenance, learnMoreUrl, FOOTER } from '@pq-readiness/client';
 
-const pq = createClient({ base: 'https://pq.example.org', publicKeys: ['<hex>'], storage });
+const pq = createClient({
+  base: 'https://cperezz.github.io/pq-readiness',
+  publicKeys: ['6b2ce7d76feb442b63fc782e2143286935b1c82f9073fa2d21fdf2ea5077a5bc'],
+  storage,
+});
 void pq.refresh();
 
 const account = await resolve(provider, address);
