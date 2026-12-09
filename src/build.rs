@@ -130,6 +130,8 @@ fn word(s: &str, w: &str) -> bool {
 /// returned it (only to exclude, or for an owners list) and the pattern. `None` for parties that are not keys the
 /// contract trusts or can be fixed by (senders, relayers, sample holders of replayed transactions) and for wording
 /// we cannot place. A function name alone never makes a trusted key: `getRoleMember` returns admins too.
+// ponytail: reads roles from wording, so a key whose check uses words outside these lists gets no link (`build`
+// lists those findings; `facts.tsv` takes curated ones). A registry file naming each finding's parties replaces this.
 pub fn party_role(says: &str, func: &str, pattern: &str) -> Option<&'static str> {
     let s = says.to_ascii_lowercase();
     let f = func.split('(').next().unwrap_or("").to_ascii_lowercase();
@@ -148,7 +150,7 @@ pub fn party_role(says: &str, func: &str, pattern: &str) -> Option<&'static str>
         return Some("recent");
     }
     // An owner of another contract (a Safe's owner Safe, a manager) is not a key this contract trusts. The only
-    // qualifiers the registry puts before an owner's number are these and ordinals (2026-12-09).
+    // qualifiers the registry puts before an owner's number are these and ordinals (registry `d02272d`).
     if s.contains("owner safe") || s.contains("manager owner") {
         return None;
     }
@@ -556,15 +558,26 @@ fn validate_texts(rules: &Rules, findings: &BTreeMap<String, Finding>) -> Result
 }
 
 /// The serial a new release gets: after every release under `out` and not before `now`.
-fn next_serial(out: &Path, now: i64) -> u64 {
-    let newest = std::fs::read_dir(out)
+/// The release with the highest serial under `out`, as (serial, directory name).
+fn newest_release(out: &Path) -> Option<(u64, String)> {
+    std::fs::read_dir(out)
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
-        .filter_map(|d| d.file_name().to_string_lossy().split_once('-').and_then(|(s, _)| s.parse::<u64>().ok()))
+        .filter_map(|d| {
+            let name = d.file_name().to_string_lossy().into_owned();
+            Some((name.split_once('-')?.0.parse::<u64>().ok()?, name))
+        })
         .max()
-        .unwrap_or(0);
-    (now as u64).max(newest + 1)
+}
+
+/// The name of the newest release under `out`: what `publish` takes when none is named.
+pub fn newest(out: &Path) -> Option<String> {
+    newest_release(out).map(|(_, name)| name)
+}
+
+fn next_serial(out: &Path, now: i64) -> u64 {
+    (now as u64).max(newest_release(out).map_or(0, |(serial, _)| serial) + 1)
 }
 
 /// Writes a release directory `out/<serial>-<version>` (never over an existing one) with one rename.

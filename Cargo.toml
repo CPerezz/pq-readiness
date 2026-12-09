@@ -2,8 +2,11 @@
 name = "pqready"
 version = "0.1.0"
 edition = "2021"
-description = "Links the post-quantum findings registry to the addresses a wallet handles, and words them for users"
+rust-version = "1.85"
+description = "Builds, signs and serves the wallet-facing snapshot of the post-quantum findings registry"
 license = "CC0-1.0"
+repository = "https://github.com/CPerezz/pq-readiness"
+readme = "README.md"
 
 [dependencies]
 axum = "0.8"

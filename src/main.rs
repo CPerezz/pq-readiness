@@ -8,13 +8,14 @@ const USAGE: &str = "pqready: post-quantum registry alerts for wallets
                 [--facts facts.tsv] [--any-branch]
       Build a release DIR/<serial>-<version> from the registry's SQLite copy (tools/ingest.py), with a diff against
       DIR/current. Nothing is published, and no existing release is touched.
-  pqready reissue --data DIR --release R
-      A new release of R's snapshot with a new serial and expiry: to extend the expiry, or to roll back to R.
-  pqready publish --data DIR --release R --sign-key FILE[,FILE] [--pubkey HEX[,HEX]] [--ack] [--unsigned]
+  pqready reissue --data DIR [--release R]
+      A new release of R's snapshot (default: the published one) with a new serial and expiry: to extend the
+      expiry, or to roll back to R.
+  pqready publish --data DIR [--release R] --sign-key FILE[,FILE] --pubkey HEX[,HEX] [--ack] [--unsigned]
                   [--allow-stale]
-      Sign DIR/R/manifest.json (two keys while rotating), check it against the keys wallets pin, and point
-      DIR/current at it. Refuses a release not newer than the published one or expiring within three days, and
-      one whose diff needs a look unless --ack.
+      Sign the manifest of release R (default: the newest; two keys while rotating), check it against the keys
+      wallets pin, and point DIR/current at it. Refuses a release not newer than the published one or expiring
+      within three days, and one whose diff needs a look unless --ack.
   pqready serve --data DIR [--addr 127.0.0.1:8080] [--pubkey HEX[,HEX]]
       Serve DIR/current; reloads it every 30 s; with --pubkey, only signed datasets.
   pqready check --data DIR (--address 0x... [--state S] [--delegate 0x...] [--intent I] | --request FILE.json)
@@ -77,15 +78,20 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "reissue" => {
-            println!("{}", build::reissue(&PathBuf::from(need(&f, "data")?), need(&f, "release")?, pqready::real_now_secs())?);
+            let data = PathBuf::from(need(&f, "data")?);
+            let live = || std::fs::read_link(data.join("current")).ok()?.file_name().map(|n| n.to_string_lossy().into_owned());
+            let from = f.get("release").filter(|v| !v.is_empty()).cloned().or_else(live).ok_or("nothing is published under --data: name a release with --release")?;
+            println!("{}", build::reissue(&data, &from, pqready::real_now_secs())?);
             Ok(())
         }
         "publish" => {
             let keys: Vec<PathBuf> = f.get("sign-key").map(|v| v.split(',').filter(|k| !k.is_empty()).map(PathBuf::from).collect()).unwrap_or_default();
+            let data = PathBuf::from(need(&f, "data")?);
+            let release = f.get("release").filter(|v| !v.is_empty()).cloned().or_else(|| build::newest(&data)).ok_or("no release under --data: run build first")?;
             let d = build::publish(
-                &PathBuf::from(need(&f, "data")?),
+                &data,
                 &build::PublishOpts {
-                    release: need(&f, "release")?,
+                    release: &release,
                     keys: &keys,
                     pubkeys: f.get("pubkey").filter(|v| !v.is_empty()).map(String::as_str),
                     ack: f.contains_key("ack"),
@@ -93,7 +99,7 @@ fn run() -> Result<(), String> {
                     allow_stale: f.contains_key("allow-stale"),
                 },
             )?;
-            eprintln!("published; against {:?}: added {:?}, removed {:?}, relevelled {}", d.against, d.added, d.removed, d.relevelled);
+            eprintln!("published {release}; against {:?}: added {:?}, removed {:?}, relevelled {}", d.against, d.added, d.removed, d.relevelled);
             Ok(())
         }
         "serve" => {

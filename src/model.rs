@@ -1,5 +1,7 @@
 //! The snapshot a wallet holds, the request it sends and the report it gets. Every word that reaches a user is a
 //! template of `rules.toml`; card fields travel in `Finding`, marked as registry text.
+//!
+//! "Card" is the registry's name for the file that holds one finding. In this code the two words mean the same.
 
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;

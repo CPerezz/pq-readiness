@@ -34,6 +34,12 @@ fn every_relation_gets_the_variants_of_its_own_link() {
     let token = s.findings.iter().find(|f| f.id.starts_with("dai-")).unwrap();
     let other = s.findings.iter().find(|f| f.id.starts_with("morpho-")).unwrap();
     assert_eq!((token.pattern.as_str(), token.severity.as_str(), token.token), (other.pattern.as_str(), other.severity.as_str(), !other.token));
+    // The tracked sample release is what the tracked inputs build, so the vectors speak for today's rules.
+    assert_eq!(
+        std::fs::read(b.dir.join("manifest.json")).unwrap(),
+        std::fs::read("spec/fixture/data/current/manifest.json").unwrap(),
+        "spec/fixture is stale: run `sh spec/make-fixture.sh`, then `UPDATE_VECTORS=1 cargo test --test vectors`"
+    );
     std::fs::remove_dir_all(&out).unwrap();
 }
 
@@ -65,6 +71,7 @@ fn releases_are_never_rewritten_and_a_rollback_is_a_reissue() {
     let published = std::fs::read(a.dir.join("manifest.signed.json")).unwrap();
     let b = build::build(&opts(1_796_860_800)).unwrap();
     assert_ne!(a.release, b.release);
+    assert_eq!(build::newest(&out).as_deref(), Some(b.release.as_str()), "publish takes the newest release by default");
     assert_eq!(a.manifest.version, b.manifest.version);
     assert_eq!(std::fs::read(a.dir.join("manifest.signed.json")).unwrap(), published);
     assert!(Dataset::load(&out.join("current"), Some(pk)).is_ok(), "the published release still verifies");
