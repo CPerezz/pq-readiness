@@ -2,7 +2,7 @@
  * The decision of `src/compose.rs`, on the device: the subjects of a request, the variant each link falls in, one
  * alert per finding, folded and ordered. `spec/vectors.json` holds cases both must answer alike.
  */
-import type { Account, Alert, CheckRequest, Finding, Kind, Report, State } from './types';
+import type { Account, Alert, CheckRequest, Finding, Kind, Report, State } from './types.js';
 
 export interface Rel {
   f: number;

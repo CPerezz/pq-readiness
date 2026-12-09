@@ -124,7 +124,7 @@ test('without any snapshot, a failing host is asked again only after the backoff
   expect(srv.calls.length).toBe(2);
 });
 
-test('the review line covers every card of a folded alert', () => {
+test('provenance covers every finding of a folded alert', () => {
   const card = (id: string, reviews: number) => ({ id, as_of: '2026-11-18', evidence: { reviews, by: ['ai-assisted'] } }) as unknown as Finding;
   const findings = { a: card('a', 2), b: card('b', 0), c: card('c', 0) };
   expect(provenance({ finding: 'a', also: ['b', 'c'] }, findings)).toBe('State of 2026-11-18, written with AI assistance, 2 of 3 not independently reviewed.');

@@ -1,4 +1,10 @@
-.work/
 target/
 node_modules/
 dist/
+*.tgz
+
+# What following the README creates: datasets and signing keys. Never commit a signing key
+# (spec/test-signing.key is public on purpose: it signs sample data only).
+/data/
+*.key
+!spec/test-signing.key

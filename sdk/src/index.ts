@@ -11,11 +11,11 @@
  * and trusts it: nothing in an API answer is signed.
  * Zero dependencies. No call throws; every call resolves within `timeoutMs` with a report or `unavailable`.
  */
-import { BadRequest, decide, type Indicator, type Snapshot } from './lookup';
-import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
+import { BadRequest, decide, type Indicator, type Snapshot } from './lookup.js';
+import type { Account, Alert, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types.js';
 
-export * from './types';
-export { addressArgs, decide, type Snapshot } from './lookup';
+export * from './types.js';
+export { addressArgs, decide, type Snapshot } from './lookup.js';
 
 /** Shown under every list of alerts. Fixed here, not in data. */
 export const FOOTER =
