@@ -19,7 +19,7 @@ ready to show: a level, a time frame, a headline and one action.
 ## What a wallet can show
 
 [Rabby](https://github.com/RabbyHub/Rabby) with the SDK added, on real mainnet accounts. The whole change is one patch
-([demo/](demo/)).
+([demo/](demo/)). A [one-minute video](demo/pq-readiness-demo.mp4) shows them in motion.
 
 <table>
   <tr>
@@ -247,7 +247,7 @@ one that needs a quantum computer or a protocol change, goes to the registry pri
 | `rules.toml` | Every rule and every sentence a user can see |
 | `links.tsv`, `facts.tsv` | Curated links and facts the findings do not carry, each with its evidence |
 | `spec/` | The protocol, the sample data, and the cases both implementations must pass |
-| `demo/` | The Rabby patch, a demo dapp, and the screenshots |
+| `demo/` | The Rabby patch, a demo dapp, the screenshots and the video |
 | `AGENTS.md` | Orientation for coding agents (`CLAUDE.md` points at it) |
 
 ```sh

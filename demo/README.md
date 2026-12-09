@@ -4,6 +4,8 @@
 watch-only ([the list](shots/switcher.png)): Rabby shows a watch-only account's full signing screens with Sign
 disabled, so nothing can be signed.
 
+`pq-readiness-demo.mp4` is a one-minute recording of four of the screens below, with captions.
+
 `rabby.patch` is the whole change, against Rabby `0ed467e`:
 
 | Part | |
