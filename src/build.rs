@@ -1,5 +1,5 @@
 //! `pqready build`: the registry's SQLite copy (`tools/ingest.py`), the code-family map and the curated links in;
-//! a snapshot, its manifest and a diff against the published dataset out, in `out/<version>/`. Publishing is a
+//! a snapshot, its manifest and a diff against the published dataset out, in `out/<serial>-<version>/`. Publishing is a
 //! separate step (`publish`), taken by a person after reading the diff.
 
 use crate::model::*;
@@ -67,25 +67,74 @@ pub fn humanize(slug: &str) -> String {
         .join(" ")
 }
 
-fn plain(s: &str) -> String {
-    s.replace(['`', '*'], "").split_whitespace().collect::<Vec<_>>().join(" ")
+/// Top-level domains a card's text could carry in a deployer-chosen name ("abc.com holders ...").
+const TLDS: [&str; 30] = [
+    "com", "io", "xyz", "org", "net", "finance", "fi", "app", "co", "exchange", "cash", "eth", "network", "money", "gg",
+    "me", "ai", "dev", "so", "to", "lol", "vip", "club", "pro", "tech", "link", "site", "online", "top", "info",
+];
+
+/// `name.tld` somewhere in the word, with a known top-level domain not followed by a letter or digit.
+fn domain_like(w: &str) -> bool {
+    let b = w.as_bytes();
+    w.match_indices('.').any(|(i, _)| {
+        let name = i > 0 && b[i - 1].is_ascii_alphanumeric();
+        let end = b[i + 1..].iter().position(|c| !c.is_ascii_alphanumeric()).map_or(b.len(), |n| i + 1 + n);
+        name && TLDS.contains(&w[i + 1..end].to_ascii_lowercase().as_str())
+    })
 }
 
-/// The role of an account a card's check names, from the check's own words, the function that returned it and the
-/// pattern. `None` for parties that are not keys the contract trusts or can be fixed by (senders, relayers, sample
-/// holders of replayed transactions) and for wording we cannot place.
+/// A card's text as wallets may show it: no Markdown marks, ASCII only (common punctuation mapped), and every web
+/// address or domain-like word (`name.tld`) masked, since names in card texts can come from deployers.
+pub fn plain(s: &str) -> String {
+    let ascii: String = s
+        .chars()
+        .filter_map(|c| match c {
+            '`' | '*' => None,
+            '\u{2018}' | '\u{2019}' => Some('\''),
+            '\u{201c}' | '\u{201d}' => Some('"'),
+            '\u{2013}' | '\u{2014}' => Some('-'),
+            '\u{2026}' => Some('.'),
+            c if c.is_ascii() => Some(c),
+            _ => Some(' '),
+        })
+        .collect();
+    ascii
+        .split_whitespace()
+        .map(|w| if w.contains("://") || domain_like(w) { "(name removed)".to_string() } else { w.to_string() })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `w` in `s` as a whole word (an `s` plural allowed): "signer" is in "the claim signer" and "signers", not in
+/// "setsigner". A word ending in a space or "0x" needs only its left edge.
+fn word(s: &str, w: &str) -> bool {
+    let b = s.as_bytes();
+    s.match_indices(w).any(|(i, _)| {
+        let j = i + w.len();
+        let left = i == 0 || !b[i - 1].is_ascii_alphanumeric();
+        let open = w.ends_with(' ') || w.ends_with("0x");
+        let edge = |k: usize| k >= b.len() || !b[k].is_ascii_alphanumeric();
+        left && (open || edge(j) || (b[j] == b's' && edge(j + 1)))
+    })
+}
+
+/// The role of an account a card's check names, from the check's own words (whole words only), the function that
+/// returned it (only to exclude, or for an owners list) and the pattern. `None` for parties that are not keys the
+/// contract trusts or can be fixed by (senders, relayers, sample holders of replayed transactions) and for wording
+/// we cannot place. A function name alone never makes a trusted key: `getRoleMember` returns admins too.
 pub fn party_role(says: &str, func: &str, pattern: &str) -> Option<&'static str> {
     let s = says.to_ascii_lowercase();
     let f = func.split('(').next().unwrap_or("").to_ascii_lowercase();
-    let has = |words: &[&str]| words.iter().any(|w| s.contains(w) || f.contains(w));
-    if pattern == "PQ-18" || has(&["sender", "relayer", "gas limit", "holder", "bundler", "tight", "caller", "recipient", "payee", "depositor", "user "]) {
+    let has = |words: &[&str]| words.iter().any(|w| word(&s, w));
+    let excluded = ["sender", "relayer", "gas limit", "holder", "bundler", "tight", "caller", "recipient", "payee", "depositor", "user "];
+    if pattern == "PQ-18" || has(&excluded) || excluded.iter().any(|w| f.contains(w.trim())) {
         return None;
     }
     if s.contains("recovered in the latest signature check") {
         return Some("signer");
     }
-    let owners = ["owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owner 0x", "owners", "first owner", "second owner", "third owner", "of the owner safe", "this owner"];
-    if owners.iter().any(|w| s.contains(w)) || ["getowners", "owners", "ownersarr", "ownerat", "ownerAtIndex"].iter().any(|w| f == w.to_ascii_lowercase()) {
+    let owners = ["owner 0", "owner 1", "owner 2", "owner 3", "owner 4", "owner 5", "owner 6", "owner 7", "owner 8", "owner 9", "owners", "first owner", "second owner", "third owner", "of the owner safe", "this owner"];
+    if owners.iter().any(|w| word(&s, w)) || ["getowners", "owners", "ownersarr", "ownerat", "owneratindex"].contains(&f.as_str()) {
         return Some("owner");
     }
     if has(&["signer", "signing", "signature key", "validator", "guardian", "attester", "oracle", "member", "committee", "kms", "verifier", "secret", "cosigner", "notary", "the key", "key 0x"]) {
@@ -157,6 +206,7 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
         }
         let category = g(4).unwrap_or_default();
         let token = is_token(&id, &address, &header);
+        let key_fixed = issue(&id, &address).contains("fixed-signer");
         let finding = Finding {
             id: id.clone(),
             title: plain(&g(1).unwrap_or_default()),
@@ -164,18 +214,19 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
             severity: g(3).unwrap_or_default(),
             depends_on: if category == "quantum-exposure" { vec![] } else { vec!["eip-8151".into()] },
             category,
-            category_name: g(5),
+            category_name: g(5).map(|s| plain(&s)),
             pattern: g(6).unwrap_or_default(),
-            pattern_words: g(7),
+            pattern_words: g(7).map(|s| plain(&s)),
             what_happens: g(8).map(|s| plain(&s)),
             team_action: g(9).map(|s| plain(&s)),
             impact: g(10),
             address,
             project: g(12),
-            contract_name: g(13),
+            contract_name: g(13).map(|s| plain(&s)),
             family: g(14),
             copies: r.get::<_, Option<i64>>(15).ok().flatten().unwrap_or(1).max(1) as u64,
             token,
+            key_fixed,
             as_of: g(16),
             evidence: Evidence {
                 level: g(17),
@@ -198,10 +249,18 @@ fn read_cards(db: &Path) -> Result<Raw, String> {
     })
 }
 
-/// A token: the card's issue is a permit, or its checks read the contract's supply, symbol or decimals, or look for
-/// a permit selector.
+/// The card's issue: its id after `<name>-<first 8 hex of the address>-`.
+fn issue<'a>(id: &'a str, address: &str) -> &'a str {
+    let tag = format!("-{}-", &address[2..10]);
+    id.find(&tag).map_or(id, |i| &id[i + tag.len()..])
+}
+
+/// A token: the card's issue is a permit (not a sale's or a claim's), or its checks read the contract's supply,
+/// symbol or decimals, or look for a permit selector.
 fn is_token(id: &str, address: &str, header: &Value) -> bool {
-    if id.contains("-permit") {
+    let i = issue(id, address);
+    // ponytail: words of the issue slug; a registry field for "is a token" would replace this.
+    if i.contains("permit") && !i.contains("sale") && !i.contains("claim") {
         return true;
     }
     header.get("checks").and_then(Value::as_array).into_iter().flatten().any(|c| {
@@ -286,8 +345,12 @@ fn card_links(card: &Card) -> Vec<(String, Kind, Option<String>, Option<String>)
 
 pub struct Built {
     pub manifest: Manifest,
+    /// The release: `<serial>-<version>`, the directory under `out`.
+    pub release: String,
     pub dir: PathBuf,
     pub diff: Diff,
+    /// Things a person should know before publishing (cards a rule cannot reach as it should).
+    pub warnings: Vec<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Default, Debug)]
@@ -295,12 +358,19 @@ pub struct Diff {
     pub against: Option<String>,
     pub keys_before: u64,
     pub keys_after: u64,
-    /// (key, finding, highest level it can reach) entries that are new, gone, or changed level.
+    /// Links (key, finding, kind) by the highest level they can reach: new, gone, or changed level. `diff.tsv` lists
+    /// each one.
     pub added: BTreeMap<String, u64>,
     pub removed: BTreeMap<String, u64>,
     pub new_critical: Vec<String>,
     pub relevelled: u64,
     pub warning_or_above_before: u64,
+    /// Project names that reach our sentences for the first time.
+    pub names_added: Vec<String>,
+    /// Templates whose words changed, appeared or went away.
+    pub templates_changed: Vec<String>,
+    /// Protocol changes whose status moved ("eip-8151: draft -> scheduled").
+    pub changes_moved: Vec<String>,
 }
 
 impl Diff {
@@ -317,86 +387,155 @@ impl Diff {
         if (self.keys_after as f64) < 0.8 * self.keys_before as f64 {
             why.push(format!("keys drop from {} to {}", self.keys_before, self.keys_after));
         }
+        if !self.names_added.is_empty() {
+            why.push(format!("{} project names appear in sentences for the first time", self.names_added.len()));
+        }
+        if !self.templates_changed.is_empty() {
+            why.push(format!("the words of {} templates change", self.templates_changed.len()));
+        }
+        if !self.changes_moved.is_empty() {
+            why.push(format!("a protocol change moved: {}", self.changes_moved.join(", ")));
+        }
         why
     }
 }
 
-fn peaks(s: &Snapshot) -> BTreeMap<String, String> {
+/// (key, finding, kind) -> (highest level, project) of every link.
+fn peaks(s: &Snapshot) -> BTreeMap<(String, String, &'static str), (String, String)> {
     let mut m = BTreeMap::new();
     for (k, rels) in &s.relations {
         for r in rels {
             let top = s.variants[r.v].iter().map(|v| v.level.as_str()).min_by_key(|l| rank(&LEVELS, l)).unwrap_or("info");
-            m.insert(format!("{k} {} {}", s.findings[r.finding].id, r.kind.as_str()), top.to_string());
+            let f = &s.findings[r.finding];
+            m.insert((k.clone(), f.id.clone(), r.kind.as_str()), (top.to_string(), f.project.clone().unwrap_or_default()));
         }
     }
     m
 }
 
-pub fn diff(old: Option<&Snapshot>, old_version: Option<String>, new: &Snapshot) -> Diff {
+/// What changes for users between two snapshots, with one TSV line per changed link.
+pub fn diff(old: Option<&Snapshot>, old_version: Option<String>, new: &Snapshot) -> (Diff, String) {
     let (a, b) = (old.map(peaks).unwrap_or_default(), peaks(new));
     let mut d = Diff {
         against: old_version,
         keys_before: old.map_or(0, |s| s.relations.len() as u64),
         keys_after: new.relations.len() as u64,
-        warning_or_above_before: a.values().filter(|l| *l != "info").count() as u64,
+        warning_or_above_before: a.values().filter(|(l, _)| l != "info").count() as u64,
         ..Default::default()
     };
-    for (k, l) in &b {
+    let mut tsv = String::from("change\tkey\tfinding\tkind\tproject\tbefore\tafter\n");
+    let mut line = |c: &str, (k, f, kind): &(String, String, &str), p: &str, o: &str, n: &str| tsv.push_str(&format!("{c}\t{k}\t{f}\t{kind}\t{p}\t{o}\t{n}\n"));
+    for (k, (l, p)) in &b {
         match a.get(k) {
             None => {
                 *d.added.entry(l.clone()).or_default() += 1;
                 if l == "critical" {
-                    d.new_critical.push(k.clone());
+                    d.new_critical.push(format!("{} {}", k.0, k.1));
                 }
+                line("added", k, p, "", l);
             }
-            Some(o) if o != l => {
+            Some((o, _)) if o != l => {
                 d.relevelled += 1;
                 if l == "critical" {
-                    d.new_critical.push(k.clone());
+                    d.new_critical.push(format!("{} {}", k.0, k.1));
                 }
+                line("relevelled", k, p, o, l);
             }
             _ => {}
         }
     }
-    for (k, l) in &a {
+    for (k, (l, p)) in &a {
         if !b.contains_key(k) {
             *d.removed.entry(l.clone()).or_default() += 1;
+            line("removed", k, p, l, "");
         }
     }
-    d
+    let names = |s: Option<&Snapshot>| -> BTreeSet<String> { s.into_iter().flat_map(|s| s.findings.iter().filter_map(|f| f.project.clone())).collect() };
+    d.names_added = names(Some(new)).difference(&names(old)).cloned().collect();
+    let empty = BTreeMap::new();
+    let (ta, tb) = (old.map_or(&empty, |s| &s.templates), &new.templates);
+    d.templates_changed = ta.keys().chain(tb.keys()).filter(|k| ta.get(*k) != tb.get(*k)).cloned().collect::<BTreeSet<_>>().into_iter().collect();
+    for (name, c) in &new.changes {
+        let before = old.and_then(|s| s.changes.get(name)).map_or("none", |c| c.status.as_str());
+        if before != c.status {
+            d.changes_moved.push(format!("{name}: {before} -> {}", c.status));
+        }
+    }
+    (d, tsv)
 }
 
+/// Every template, folded or not, stays within the limits with the longest values the snapshot can give it.
 fn validate_texts(rules: &Rules, findings: &BTreeMap<String, Finding>) -> Result<(), String> {
-    let longest = |it: &mut dyn Iterator<Item = String>| it.max_by_key(|s| s.chars().count()).unwrap_or_default();
-    let name = longest(&mut findings.values().filter_map(|f| f.project.clone()));
-    let category = longest(&mut findings.values().filter_map(|f| f.category_name.clone()));
-    let mut params = crate::compose::params_for(&name, "0x1234567890123456789012345678901234567890", "0x1234567890123456789012345678901234567890", Some("member"), Some("signature checker"), &category, "2026-11-18", 999);
-    params.insert("name".into(), crate::compose::clip(&name, 32));
+    let name = findings.values().filter_map(|f| f.project.clone()).max_by_key(|s| s.chars().count()).unwrap_or_default();
+    let category = crate::compose::CATEGORY_WORDS.iter().map(|(_, w)| *w).max_by_key(|w| w.len()).unwrap_or("");
+    let a = "0x1234567890123456789012345678901234567890";
+    let params = crate::compose::params_for(&name, a, a, Some("member"), Some(&"n".repeat(40)), category, "2026-11-18", 999);
     for (id, t) in &rules.templates {
-        let (h, b, a) = crate::rules::render(t, &params, 2);
-        let (h1, _, _) = crate::rules::render(t, &params, 1);
-        for ((field, max), text) in LIMITS.iter().zip([&h, &b, &a]).chain([(&LIMITS[0], &h1)]) {
-            if text.chars().count() > *max {
-                return Err(format!("template {id}: {field} reaches {} characters with the longest values (limit {max}): {text}", text.chars().count()));
+        for count in [1, 2] {
+            let (h, b, a) = crate::rules::render(t, &params, count);
+            for ((field, max), text) in LIMITS.iter().zip([&h, &b, &a]) {
+                if text.chars().count() > *max {
+                    return Err(format!("template {id}: {field} reaches {} characters with the longest values (limit {max}): {text}", text.chars().count()));
+                }
             }
         }
     }
     for f in findings.values() {
         let hexy = |p: &str| p.match_indices("0x").any(|(i, _)| p[i + 2..].chars().take(8).filter(char::is_ascii_hexdigit).count() == 8);
-        if f.project.as_ref().is_some_and(|p| !p.is_ascii() || p.contains("http") || hexy(p) || p.len() > 40) {
+        if f.project.as_ref().is_some_and(|p| !p.is_ascii() || p.contains("http") || hexy(p) || p.len() > 40 || plain(p) != *p) {
             return Err(format!("{}: project {:?} is not a plain name", f.id, f.project));
         }
     }
     Ok(())
 }
 
-/// Builds `out/<version>/` (snapshot, manifest, diff). Publishing is `publish`.
+/// The serial a new release gets: after every release under `out` and not before `now`.
+fn next_serial(out: &Path, now: i64) -> u64 {
+    let newest = std::fs::read_dir(out)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter_map(|d| d.file_name().to_string_lossy().split_once('-').and_then(|(s, _)| s.parse::<u64>().ok()))
+        .max()
+        .unwrap_or(0);
+    (now as u64).max(newest + 1)
+}
+
+/// Writes a release directory `out/<serial>-<version>` (never over an existing one) with one rename.
+fn write_release(out: &Path, manifest: &Manifest, snapshot: &[u8], extra: &[(&str, Vec<u8>)]) -> Result<(String, PathBuf), String> {
+    let release = format!("{}-{}", manifest.serial, manifest.version);
+    let dest = out.join(&release);
+    if dest.exists() {
+        return Err(format!("{} exists; a release is never rewritten", dest.display()));
+    }
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let tmp = out.join(format!(".build-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let w = |name: &str, b: &[u8]| std::fs::write(tmp.join(name), b).map_err(|e| format!("write {name}: {e}"));
+    w(&manifest.snapshot.path, snapshot)?;
+    w("manifest.json", &serde_json::to_vec_pretty(manifest).map_err(|e| e.to_string())?)?;
+    for (name, b) in extra {
+        w(name, b)?;
+    }
+    crate::dataset::Dataset::load(&tmp, None)?;
+    std::fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
+    Ok((release, dest))
+}
+
+/// Builds a release `out/<serial>-<version>/` (snapshot, manifest, diff against what `current` serves). Publishing
+/// is `publish`.
 pub fn build(o: &Opts) -> Result<Built, String> {
-    let rules = Rules::from_toml(&std::fs::read_to_string(&o.rules).map_err(|e| format!("read {}: {e}", o.rules.display()))?)?;
+    let read = |p: &Path| std::fs::read(p).map_err(|e| format!("read {}: {e}", p.display()));
+    let rules_bytes = read(&o.rules)?;
+    let rules = Rules::from_toml(std::str::from_utf8(&rules_bytes).map_err(|e| e.to_string())?)?;
     let raw = read_cards(&o.registry_db)?;
     if raw.branch != "main" && !o.any_branch {
         return Err(format!("the registry database was built from branch {:?}, not main (--any-branch for development)", raw.branch));
     }
+    let mut inputs = BTreeMap::new();
+    inputs.insert("rules_version".to_string(), rules.version.clone());
+    inputs.insert("rules_sha256".to_string(), sha256_hex(&rules_bytes));
     let mut links: Vec<(String, String, Kind, Option<String>, Option<String>)> = Vec::new();
     let mut families: HashMap<String, Vec<String>> = HashMap::new();
     for c in &raw.cards {
@@ -416,6 +555,7 @@ pub fn build(o: &Opts) -> Result<Built, String> {
         })
         .collect();
     if let Some(path) = &o.families {
+        inputs.insert("families_sha256".to_string(), sha256_hex(&read(path)?));
         let file = std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
         for (i, line) in BufReader::new(flate2::read::GzDecoder::new(file)).lines().enumerate() {
             let line = line.map_err(|e| format!("{}: {e}", path.display()))?;
@@ -433,7 +573,9 @@ pub fn build(o: &Opts) -> Result<Built, String> {
         }
     }
     if let Some(path) = &o.links {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+        let bytes = read(path)?;
+        inputs.insert("links_sha256".to_string(), sha256_hex(&bytes));
+        let text = String::from_utf8(bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         for (i, line) in text.lines().enumerate() {
             if line.trim().is_empty() || line.starts_with('#') {
                 continue;
@@ -469,6 +611,10 @@ pub fn build(o: &Opts) -> Result<Built, String> {
             }))
         });
         let Some(v) = v else { continue };
+        // A code hash is only ever looked up for the account itself: keep the links that can speak there.
+        if is_hash(&key) && !sets[v].iter().any(|x| x.contexts.iter().any(|c| c == "self" || c == "delegate")) {
+            continue;
+        }
         let rel = Link { finding: fid, kind, role, note, v };
         let list = relations.entry(key).or_default();
         if !list.iter().any(|r| r.finding == rel.finding && r.kind == rel.kind) {
@@ -478,6 +624,12 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     let used: BTreeSet<&String> = relations.values().flatten().map(|r| &r.finding).collect();
     let findings: BTreeMap<String, Finding> = findings.into_iter().filter(|(id, _)| used.contains(id)).collect();
     validate_texts(&rules, &findings)?;
+    let relied_on: BTreeSet<&String> = relations.values().flatten().filter(|r| r.kind == Kind::Component).map(|r| &r.finding).collect();
+    let warnings: Vec<String> = findings
+        .values()
+        .filter(|f| f.category == "quantum-exposure" && f.severity == "CRITICAL" && f.impact.as_deref() == Some("funds-loss") && !relied_on.contains(&f.id))
+        .map(|f| format!("{}: no contract that relies on it is linked (links.tsv), so a deposit there is not flagged", f.id))
+        .collect();
     let index: HashMap<&String, usize> = findings.keys().enumerate().map(|(i, id)| (id, i)).collect();
     let relations: BTreeMap<String, Vec<Rel>> = relations
         .iter()
@@ -501,7 +653,6 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     let version = sha[..16].to_string();
 
     let previous = crate::dataset::Dataset::load(&o.out.join("current"), None).ok();
-    let serial = (o.now_secs as u64).max(previous.as_ref().map_or(0, |p| p.manifest.serial + 1));
     let mut counts = BTreeMap::new();
     counts.insert("findings".into(), snapshot.findings.len() as u64);
     counts.insert("keys".into(), snapshot.relations.len() as u64);
@@ -515,7 +666,7 @@ pub fn build(o: &Opts) -> Result<Built, String> {
     let manifest = Manifest {
         schema: SCHEMA,
         version: version.clone(),
-        serial,
+        serial: next_serial(&o.out, o.now_secs),
         built_at: crate::rfc3339(o.now_secs),
         expires_at: crate::rfc3339(o.now_secs + EXPIRES_AFTER_SECS),
         chain_id: 1,
@@ -525,42 +676,104 @@ pub fn build(o: &Opts) -> Result<Built, String> {
         snapshot: FileRef { path: format!("snapshot.{}.json", &sha[..16]), sha256: sha, bytes: bytes.len() as u64 },
         changes: snapshot.changes.clone(),
         counts,
+        inputs,
     };
-    let d = diff(previous.as_ref().map(|p| &p.snapshot), previous.as_ref().map(|p| p.manifest.version.clone()), &snapshot);
-
-    std::fs::create_dir_all(&o.out).map_err(|e| e.to_string())?;
-    let tmp = o.out.join(format!(".build-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let w = |name: &str, b: &[u8]| std::fs::write(tmp.join(name), b).map_err(|e| format!("write {name}: {e}"));
-    w(&manifest.snapshot.path, &bytes)?;
-    w("manifest.json", &serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?)?;
-    w("diff.json", &serde_json::to_vec_pretty(&d).map_err(|e| e.to_string())?)?;
-    crate::dataset::Dataset::load(&tmp, None)?;
-    let dest = o.out.join(&version);
-    let _ = std::fs::remove_dir_all(&dest);
-    std::fs::rename(&tmp, &dest).map_err(|e| e.to_string())?;
-    Ok(Built { manifest, dir: dest, diff: d })
+    let (d, tsv) = diff(previous.as_ref().map(|p| &p.snapshot), previous.as_ref().map(|p| p.manifest.version.clone()), &snapshot);
+    let extra = [("diff.json", serde_json::to_vec_pretty(&d).map_err(|e| e.to_string())?), ("diff.tsv", tsv.into_bytes())];
+    let (release, dir) = write_release(&o.out, &manifest, &bytes, &extra)?;
+    Ok(Built { manifest, release, dir, diff: d, warnings })
 }
 
-/// Signs `out/<version>/manifest.json` (when a key is given) and points `out/current` at it with one rename, so a
-/// reader sees the old dataset or the new one. Refuses a dataset whose diff needs a person's look, unless `ack`.
-pub fn publish(out: &Path, version: &str, key: Option<&Path>, ack: bool) -> Result<(), String> {
-    let dir = out.join(version);
-    crate::dataset::Dataset::load(&dir, None)?;
-    if let Ok(d) = std::fs::read(dir.join("diff.json")) {
-        let d: Diff = serde_json::from_slice(&d).map_err(|e| e.to_string())?;
-        let why = d.needs_ack();
-        if !why.is_empty() && !ack {
-            return Err(format!("read {}/diff.json first ({}); then publish with --ack", dir.display(), why.join("; ")));
+/// A new release of an existing release's snapshot: a new serial and a new expiry, nothing else. This is how a
+/// dataset is kept alive when nothing changed, and how a rollback reaches clients that already saw a later serial.
+pub fn reissue(out: &Path, from: &str, now: i64) -> Result<String, String> {
+    let old = crate::dataset::Dataset::load(&out.join(from), None)?;
+    let bytes = std::fs::read(old.dir.join(&old.manifest.snapshot.path)).map_err(|e| e.to_string())?;
+    let manifest = Manifest { serial: next_serial(out, now), built_at: crate::rfc3339(now), expires_at: crate::rfc3339(now + EXPIRES_AFTER_SECS), ..old.manifest };
+    Ok(write_release(out, &manifest, &bytes, &[])?.0)
+}
+
+/// The one file a client fetches to learn the current release: the manifest's exact text and its signature.
+pub fn envelope(manifest: &[u8], sig: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let text = std::str::from_utf8(manifest).map_err(|_| "manifest.json is not UTF-8")?;
+    let sig = sig.map(|s| String::from_utf8_lossy(s).trim().to_string());
+    serde_json::to_vec(&serde_json::json!({ "manifest": text, "sig": sig })).map_err(|e| e.to_string())
+}
+
+/// Signs `out/<release>/manifest.json` (when a key is given), checks it against `pubkey` (when given), and points
+/// `out/current` at it with one rename, so a reader sees the old dataset or the new one. Refuses a release whose
+/// serial is not above the published one (clients would refuse it: reissue it), and one whose diff against what is
+/// published now needs a person's look, unless `ack`.
+pub fn publish(out: &Path, release: &str, key: Option<&Path>, pubkey: Option<&str>, ack: bool) -> Result<Diff, String> {
+    let dir = out.join(release);
+    let ds = crate::dataset::Dataset::load(&dir, None)?;
+    let live = crate::dataset::Dataset::load(&out.join("current"), None).ok();
+    if let Some(l) = &live {
+        if ds.manifest.serial <= l.manifest.serial {
+            return Err(format!("{release} has serial {}, not above the published {}: `pqready reissue --release {release}` makes a new one", ds.manifest.serial, l.manifest.serial));
         }
     }
-    if let Some(k) = key {
-        let m = std::fs::read(dir.join("manifest.json")).map_err(|e| e.to_string())?;
-        std::fs::write(dir.join("manifest.json.sig"), crate::sign::sign(k, &m)?).map_err(|e| e.to_string())?;
+    let (d, tsv) = diff(live.as_ref().map(|l| &l.snapshot), live.as_ref().map(|l| l.manifest.version.clone()), &ds.snapshot);
+    std::fs::write(dir.join("diff.json"), serde_json::to_vec_pretty(&d).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("diff.tsv"), tsv).map_err(|e| e.to_string())?;
+    let why = d.needs_ack();
+    if !why.is_empty() && !ack {
+        return Err(format!("read {0}/diff.json and {0}/diff.tsv first ({1}); then publish with --ack", dir.display(), why.join("; ")));
+    }
+    let sig = match key {
+        Some(k) => {
+            let s = crate::sign::sign(k, &ds.manifest_bytes)?;
+            std::fs::write(dir.join("manifest.json.sig"), &s).map_err(|e| e.to_string())?;
+            Some(s)
+        }
+        None => None,
+    };
+    std::fs::write(dir.join("manifest.signed.json"), envelope(&ds.manifest_bytes, sig.as_deref())?).map_err(|e| e.to_string())?;
+    if let Some(pk) = pubkey {
+        crate::dataset::Dataset::load(&dir, Some(pk)).map_err(|e| format!("the release does not verify with the key wallets pin: {e}"))?;
     }
     let link = out.join(format!(".current-{}", std::process::id()));
     let _ = std::fs::remove_file(&link);
-    std::os::unix::fs::symlink(version, &link).map_err(|e| e.to_string())?;
-    std::fs::rename(&link, out.join("current")).map_err(|e| e.to_string())
+    std::os::unix::fs::symlink(release, &link).map_err(|e| e.to_string())?;
+    std::fs::rename(&link, out.join("current")).map_err(|e| e.to_string())?;
+    Ok(d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{party_role, plain};
+
+    #[test]
+    fn roles_come_from_whole_words_of_the_check_never_from_a_function_name() {
+        let role = "getRoleMember(bytes32,uint256)(address)";
+        let cases = [
+            ("the admin account has no code", role, "PQ-19", Some("fixer")),
+            ("the admin is a plain account", role, "PQ-17", Some("fixer")),
+            ("the role admin is an account without code", role, "PQ-17", Some("fixer")),
+            ("the owner is an account with no code", role, "PQ-14", Some("fixer")),
+            ("the owner is an account without code, so it can call setSigner", "owner()(address)", "PQ-17", Some("fixer")),
+            ("the owner is an account without code, so a live key can call setSigner", "owner()(address)", "PQ-17", Some("fixer")),
+            ("the signer key is a plain account today", role, "PQ-17", Some("signer")),
+            ("the platform signer's account has no code at the block", role, "PQ-17", Some("signer")),
+            ("the claim signer is an account without code", "claimSigner()(address)", "PQ-17", Some("signer")),
+            ("validator 0x666ee8bd69bc7f09f1f596b257407704d38ffe37 is an account without code", "", "PQ-17", Some("member")),
+            ("all three signers are plain accounts", "", "PQ-17", Some("signer")),
+            ("owner 0x24bbc568 has no code", "getOwners()(address[])", "PQ-12", Some("owner")),
+            ("the relayer has no code", "", "PQ-17", None),
+            ("a sample holder has no code", "", "PQ-19", None),
+        ];
+        for (says, func, pattern, want) in cases {
+            assert_eq!(party_role(says, func, pattern), want, "{says} / {func}");
+        }
+    }
+
+    #[test]
+    fn card_texts_lose_web_addresses_and_non_ascii() {
+        assert_eq!(plain("abc.com holders whose accounts take real code lose"), "(name removed) holders whose accounts take real code lose");
+        assert_eq!(plain("Fair.xyz mint signer key"), "(name removed) mint signer key");
+        assert_eq!(plain("see https://x.io/a, then `call`"), "see (name removed) then call");
+        assert_eq!(plain("DEx.top's admin submits trades"), "(name removed) admin submits trades");
+        assert_eq!(plain("BETH.spendCoin calls spendVerifier.verifyProof (e.g. v1.0)"), "BETH.spendCoin calls spendVerifier.verifyProof (e.g. v1.0)");
+        assert_eq!(plain("it\u{2019}s \u{201c}fixed\u{201d} \u{2013} caf\u{e9}"), "it's \"fixed\" - caf");
+    }
 }

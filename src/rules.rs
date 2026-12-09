@@ -49,6 +49,9 @@ pub struct Rule {
     /// Whether the card's contract is a token (true) or not (false); absent accepts either.
     #[serde(default)]
     pub token: Option<bool>,
+    /// Whether nothing can replace the key the card's contract trusts; absent accepts either.
+    #[serde(default)]
+    pub key_fixed: Option<bool>,
     #[serde(default)]
     pub context: Vec<String>,
     #[serde(default)]
@@ -146,7 +149,7 @@ impl Rules {
 
     /// Everything about a link that `variants` reads: links with equal facts get equal variants.
     pub fn facts(kind: Kind, role: Option<&str>, f: &Finding) -> String {
-        format!("{}|{role:?}|{}|{}|{}|{:?}|{}|{:?}", kind.as_str(), f.category, f.pattern, f.severity, f.impact, f.token, f.depends_on)
+        format!("{}|{role:?}|{}|{}|{}|{:?}|{}|{}|{:?}", kind.as_str(), f.category, f.pattern, f.severity, f.impact, f.token, f.key_fixed, f.depends_on)
     }
 
     /// The disjoint request regions where a link of this kind and role to this finding becomes an alert, with the
@@ -163,6 +166,7 @@ impl Rules {
                     && any(&r.severity, Some(&f.severity))
                     && any(&r.impact, f.impact.as_deref())
                     && r.token.is_none_or(|t| t == f.token)
+                    && r.key_fixed.is_none_or(|k| k == f.key_fixed)
             })
             .collect();
         let mut regions: BTreeMap<(String, String, String, String), BTreeSet<(usize, usize, usize)>> = BTreeMap::new();

@@ -27,6 +27,7 @@ export interface Tx {
 
 export interface TypedDataRef {
   verifying_contract?: string;
+  /** Spenders and operators the signature names (fields `spender`, `operator`). */
   addresses?: string[];
 }
 
@@ -64,6 +65,8 @@ export interface Finding {
   family?: string;
   copies: number;
   token?: boolean;
+  /** Nothing can replace the key the card's contract trusts. */
+  key_fixed?: boolean;
   as_of?: string;
   depends_on?: string[];
   evidence: { level?: string; reviews: number; by: string[] };
@@ -96,7 +99,8 @@ export interface Report {
   /** Only when status is ok. Never a positive state: `none` means no note, not "safe". */
   verdict?: 'none' | Level;
   dataset: { version: string; registry_commit: string; as_of: string };
-  coverage: { as_of?: string; state_unknown: boolean; state: State };
+  /** `skipped`: holdings, approvals or spenders of the request that were not addresses and were left out. */
+  coverage: { as_of?: string; state_unknown: boolean; state: State; skipped?: number };
   alerts: Alert[];
   findings: Record<string, Finding>;
 }

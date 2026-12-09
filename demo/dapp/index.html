@@ -15,6 +15,7 @@
 watch-only.</p>
 <p>Connected: <span id="who">not connected</span></p>
 <button id="connect">Connect wallet</button>
+<button id="oxbow">Deposit 0.1 ETH into 0xbow Privacy Pools<small>deposit(uint256) on the Entrypoint 0x6818...6b46</small></button>
 <button id="tornado">Deposit 0.1 ETH into a Tornado Cash pool<small>deposit(bytes32) on 0x12D6...B8Fc, the 0.1 ETH pool</small></button>
 <button id="railgun">Shield into Railgun<small>a call to Railgun's smart wallet 0xFA70...4B9</small></button>
 <button id="fixedgas">Send 0.1 ETH to a smart wallet<small>to 0xfd1e...9551, a wallet with a fixed gas budget for signature checks</small></button>
@@ -37,6 +38,7 @@ on('connect', async () => {
   document.getElementById('who').textContent = from;
   return from;
 });
+on('oxbow', () => send({ to: '0x6818809EefCe719E480a7526D76bD3e561526b46', value: '0x16345785d8a0000', data: '0xb6b55f25' + '00' + rnd(31) }));
 on('tornado', () => send({ to: '0x12D66f87A04A9E220743712cE6d9bB1B5616B8Fc', value: '0x16345785d8a0000', data: '0xb214faa5' + '00' + rnd(31) }));
 on('railgun', () => send({ to: '0xFA7093CDD9EE6932B4eb2c9e1cde7CE00B1FA4b9', value: '0x0', data: '0x' }));
 on('fixedgas', () => send({ to: '0xfd1e02b42694e845fbf28741e5ce9881507d9551', value: '0x16345785d8a0000' }));

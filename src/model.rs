@@ -1,12 +1,13 @@
 //! The snapshot a wallet holds, the request it sends and the report it gets. Every word that reaches a user is a
 //! template of `rules.toml`; card fields travel in `Finding`, marked as registry text.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
-/// A card as wallets may see it: public fields only (no Reviewer notes, no `checks`, no `admin`).
+/// A card as wallets may see it: public fields only (no Reviewer notes, no `checks`, no `admin`). Its texts are
+/// plain ASCII with web addresses masked.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Finding {
     pub id: String,
@@ -39,6 +40,9 @@ pub struct Finding {
     /// The card's contract is a token (its checks read its supply or symbol, or its issue is a permit).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub token: bool,
+    /// Nothing can replace the key the card's contract trusts (its issue is a fixed signer).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub key_fixed: bool,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub as_of: Option<String>,
     /// Protocol changes the card's effect needs (`eip-8151` for every category but quantum exposure).
@@ -135,8 +139,6 @@ pub struct Template {
 pub struct Change {
     /// draft | scheduled | live
     pub status: String,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub fork: Option<String>,
 }
 
 /// Code of at most 23 bytes that says something about the account's key.
@@ -181,6 +183,10 @@ pub struct Manifest {
     pub snapshot: FileRef,
     pub changes: BTreeMap<String, Change>,
     pub counts: BTreeMap<String, u64>,
+    /// What the snapshot was built from (the rules' version, SHA-256 of rules, links and families), so anyone can
+    /// rebuild it from public inputs.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inputs: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -203,10 +209,10 @@ pub struct Account {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delegate: Option<String>,
     /// Addresses of the code the account runs: implementation, the delegate's implementation.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, deserialize_with = "nullable", skip_serializing_if = "Vec::is_empty")]
     pub running: Vec<String>,
     /// Code hashes (`eth_getProof`) of the code the account runs.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, deserialize_with = "nullable", skip_serializing_if = "Vec::is_empty")]
     pub code_hashes: Vec<String>,
 }
 
@@ -223,7 +229,7 @@ pub struct Tx {
     pub to: Option<String>,
     #[serde(default)]
     pub data: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     pub authorization_list: Vec<Authorization>,
 }
 
@@ -236,7 +242,8 @@ pub struct Authorization {
 pub struct TypedData {
     #[serde(default)]
     pub verifying_contract: Option<String>,
-    #[serde(default)]
+    /// Spenders and operators the signature names (fields `spender`, `operator`).
+    #[serde(default, deserialize_with = "nullable")]
     pub addresses: Vec<String>,
 }
 
@@ -255,15 +262,20 @@ pub struct CheckRequest {
     #[serde(default)]
     pub typed_data: Option<TypedData>,
     /// Token and position contracts the wallet shows for the account.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     pub holdings: Vec<String>,
     /// Spenders the account has approved.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     pub approved: Vec<String>,
 }
 
 fn mainnet() -> u64 {
     1
+}
+
+/// `null` reads as an empty list, as the SDK reads it.
+fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de> + Default>(d: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -318,6 +330,13 @@ pub struct Coverage {
     pub state_unknown: bool,
     /// The account state the report was decided for.
     pub state: String,
+    /// Holdings, approvals or spenders of the request that were not addresses and were left out.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub skipped: u32,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

@@ -6,10 +6,13 @@ const USAGE: &str = "pqready: post-quantum registry alerts for wallets
 
   pqready build --registry-db FILE --rules rules.toml --out DIR [--families code_family.csv.gz] [--links links.tsv]
                 [--any-branch]
-      Build a snapshot from the registry's SQLite copy (tools/ingest.py) into DIR/<version>, with a diff against
-      DIR/current. Nothing is published.
-  pqready publish --data DIR --version V [--sign-key FILE] [--ack]
-      Sign DIR/V/manifest.json and point DIR/current at it (also to roll back).
+      Build a release DIR/<serial>-<version> from the registry's SQLite copy (tools/ingest.py), with a diff against
+      DIR/current. Nothing is published, and no existing release is touched.
+  pqready reissue --data DIR --release R
+      A new release of R's snapshot with a new serial and expiry: to extend the expiry, or to roll back to R.
+  pqready publish --data DIR --release R [--sign-key FILE] [--pubkey HEX] [--ack]
+      Sign DIR/R/manifest.json, check it against the key wallets pin, and point DIR/current at it. Refuses a release
+      not newer than the published one, and one whose diff needs a look unless --ack.
   pqready serve --data DIR [--addr 127.0.0.1:8080] [--pubkey HEX]
       Serve DIR/current; reloads it every 30 s; with --pubkey, only signed datasets.
   pqready check --data DIR (--address 0x... [--state S] [--delegate 0x...] [--intent I] | --request FILE.json)
@@ -57,22 +60,34 @@ fn run() -> Result<(), String> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(&serde_json::json!({
-                    "version": b.manifest.version, "serial": b.manifest.serial, "registry_commit": b.manifest.registry_commit,
-                    "bytes": b.manifest.snapshot.bytes, "counts": b.manifest.counts, "dir": b.dir,
+                    "release": b.release, "version": b.manifest.version, "serial": b.manifest.serial,
+                    "registry_commit": b.manifest.registry_commit, "bytes": b.manifest.snapshot.bytes, "counts": b.manifest.counts,
+                    "dir": b.dir,
                     "diff": {"against": b.diff.against, "added": b.diff.added, "removed": b.diff.removed,
-                             "relevelled": b.diff.relevelled, "new_critical": b.diff.new_critical.len()},
+                             "relevelled": b.diff.relevelled, "new_critical": b.diff.new_critical.len(),
+                             "names_added": b.diff.names_added.len(), "templates_changed": b.diff.templates_changed},
                     "publish_needs_ack": why,
+                    "warnings": b.warnings,
                 }))
                 .unwrap()
             );
             Ok(())
         }
-        "publish" => build::publish(
-            &PathBuf::from(need(&f, "data")?),
-            need(&f, "version")?,
-            f.get("sign-key").filter(|v| !v.is_empty()).map(PathBuf::from).as_deref(),
-            f.contains_key("ack"),
-        ),
+        "reissue" => {
+            println!("{}", build::reissue(&PathBuf::from(need(&f, "data")?), need(&f, "release")?, pqready::now_secs())?);
+            Ok(())
+        }
+        "publish" => {
+            let d = build::publish(
+                &PathBuf::from(need(&f, "data")?),
+                need(&f, "release")?,
+                f.get("sign-key").filter(|v| !v.is_empty()).map(PathBuf::from).as_deref(),
+                f.get("pubkey").filter(|v| !v.is_empty()).map(String::as_str),
+                f.contains_key("ack"),
+            )?;
+            eprintln!("published; against {:?}: added {:?}, removed {:?}, relevelled {}", d.against, d.added, d.removed, d.relevelled);
+            Ok(())
+        }
         "serve" => {
             let root = PathBuf::from(need(&f, "data")?);
             let addr = f.get("addr").cloned().unwrap_or_else(|| "127.0.0.1:8080".into());

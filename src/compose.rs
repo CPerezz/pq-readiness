@@ -36,7 +36,7 @@ fn decoded_args(selector: &[u8]) -> &'static [(usize, &'static str)] {
 
 fn hex_bytes(s: &str) -> Option<Vec<u8>> {
     let h = s.strip_prefix("0x")?;
-    if h.len() % 2 != 0 {
+    if h.len() % 2 != 0 || !h.is_ascii() {
         return None;
     }
     (0..h.len()).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).ok()).collect()
@@ -84,6 +84,18 @@ fn role_word(r: Option<&str>) -> &'static str {
         Some("fixer") => "admin",
         _ => "key",
     }
+}
+
+/// `{category}` in our words, never the card's.
+pub const CATEGORY_WORDS: [(&str, &str); 4] = [
+    ("quantum-exposure", "quantum exposure"),
+    ("breaks-at-activation", "would break if EIP-8151 activates"),
+    ("voided-by-migration", "signatures it checks could be voided"),
+    ("migration-notice", "a key it trusts must be replaced before it is turned off"),
+];
+
+pub fn category_words(c: &str) -> &'static str {
+    CATEGORY_WORDS.iter().find(|(k, _)| *k == c).map_or("registry finding", |(_, w)| w)
 }
 
 /// The parameters a template may use, all of them safe: a humanised project slug, short addresses, fixed words.
@@ -139,7 +151,18 @@ fn intent_of(req: &CheckRequest) -> Result<&'static str, String> {
     }
 }
 
-fn subjects(req: &CheckRequest, state: &str, delegate: Option<&str>, intent: &str) -> Result<Vec<Subject>, String> {
+/// The subjects of a request, and how many optional ones (holdings, approvals, a signature's spenders) were left
+/// out because they are not addresses.
+fn subjects(req: &CheckRequest, state: &str, delegate: Option<&str>, intent: &str) -> Result<(Vec<Subject>, u32), String> {
+    let mut skipped = 0;
+    let mut optional = |out: &mut Vec<Subject>, context: &'static str, via: Option<&'static str>, v: &str| {
+        let v = v.to_ascii_lowercase();
+        if is_address(&v) {
+            out.push(Subject { context, via, key: v });
+        } else {
+            skipped += 1;
+        }
+    };
     let addr = |field: &str, v: &str| -> Result<String, String> {
         let v = v.to_ascii_lowercase();
         if is_address(&v) { Ok(v) } else { Err(format!("{field}: {v:?} is not a 0x-prefixed 20-byte address")) }
@@ -187,19 +210,19 @@ fn subjects(req: &CheckRequest, state: &str, delegate: Option<&str>, intent: &st
             out.push(Subject { context: "verifying", via: None, key: addr("typed_data.verifying_contract", v)? });
         }
         for a in &td.addresses {
-            out.push(Subject { context: "approved", via: Some("message"), key: addr("typed_data.addresses[]", a)? });
+            optional(&mut out, "approved", Some("message"), a);
         }
     }
     for h in &req.holdings {
-        out.push(Subject { context: "holding", via: None, key: addr("holdings[]", h)? });
+        optional(&mut out, "holding", None, h);
     }
     for h in &req.approved {
-        out.push(Subject { context: "approved", via: None, key: addr("approved[]", h)? });
+        optional(&mut out, "approved", None, h);
     }
     if out.len() > MAX_SUBJECTS {
         return Err(format!("{} subjects in one request (limit {MAX_SUBJECTS})", out.len()));
     }
-    Ok(out)
+    Ok((out, skipped))
 }
 
 pub fn surface(context: &str, intent: &str) -> &'static str {
@@ -212,10 +235,10 @@ pub fn surface(context: &str, intent: &str) -> &'static str {
     }
 }
 
-/// Changes when anything a user saw changes: level, time frame, template, the card's shown fields. The same string
-/// as `revInput` in `sdk/src/lookup.ts`.
-pub fn rev_input(v: &Variant, f: &Finding) -> String {
-    [&v.level, &v.when, &v.template, &f.id, &f.severity, &f.status, &f.title, f.what_happens.as_deref().unwrap_or(""), f.team_action.as_deref().unwrap_or("")]
+/// Changes when anything a user saw changes: level, time frame, template, the card's shown fields, and which
+/// findings fold into the line. The same string as `revInput` in `sdk/src/lookup.ts`.
+pub fn rev_input(v: &Variant, f: &Finding, folded: &[&str]) -> String {
+    [&v.level, &v.when, &v.template, &f.id, &f.severity, &f.status, &f.title, f.what_happens.as_deref().unwrap_or(""), f.team_action.as_deref().unwrap_or(""), &folded.join(",")]
         .iter()
         .map(|s| s.to_string())
         .collect::<Vec<_>>()
@@ -225,9 +248,9 @@ pub fn rev_input(v: &Variant, f: &Finding) -> String {
 pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, String> {
     let (state, delegate) = account_state(&req.account, &s.indicators)?;
     let intent = intent_of(req)?;
-    let subs = subjects(req, state, delegate.as_deref(), intent)?;
+    let (subs, skipped) = subjects(req, state, delegate.as_deref(), intent)?;
     let info = DatasetInfo { version: version.to_string(), registry_commit: s.registry_commit.clone(), as_of: s.as_of.clone() };
-    let coverage = Coverage { as_of: Some(s.as_of.clone()), state_unknown: state == "unknown", state: state.to_string() };
+    let coverage = Coverage { as_of: Some(s.as_of.clone()), state_unknown: state == "unknown", state: state.to_string(), skipped };
     if req.chain_id != s.chain_id {
         return Ok(Report { schema: SCHEMA, status: "unsupported_chain".into(), verdict: None, dataset: info, coverage, alerts: vec![], findings: BTreeMap::new() });
     }
@@ -249,8 +272,13 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
             }
         }
     }
-    // A finding through shared code says nothing new when the account's own card has the same pattern.
-    let own: Vec<&str> = best.iter().filter(|(_, (_, _, r))| r.kind == Kind::Contract).map(|(fi, _)| s.findings[*fi].pattern.as_str()).collect();
+    // A finding through shared code says nothing new when the account's own card (or its delegate's) has the same
+    // pattern.
+    let own: Vec<&str> = best
+        .iter()
+        .filter(|(_, (_, sub, r))| r.kind == Kind::Contract && matches!(sub.context, "self" | "delegate"))
+        .map(|(fi, _)| s.findings[*fi].pattern.as_str())
+        .collect();
     best.retain(|fi, (_, _, r)| r.kind != Kind::Runs || !own.contains(&s.findings[*fi].pattern.as_str()));
     // Fold: one line per template (and per subject, unless the template folds across subjects).
     let mut groups: BTreeMap<(usize, String, String, &str, String), Vec<(&Finding, &Variant, &Subject, &Rel)>> = BTreeMap::new();
@@ -272,7 +300,7 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
             &sub.key,
             rel.role.as_deref(),
             rel.note.as_deref(),
-            f.category_name.as_deref().unwrap_or(&f.category),
+            category_words(&f.category),
             f.as_of.as_deref().unwrap_or(""),
             items.len(),
         );
@@ -282,7 +310,7 @@ pub fn check(s: &Snapshot, version: &str, req: &CheckRequest) -> Result<Report, 
         }
         alerts.push(Alert {
             id: format!("{}:{}", f.id, sub.context),
-            rev: sha256_hex(rev_input(v, f).as_bytes())[..12].to_string(),
+            rev: sha256_hex(rev_input(v, f, &items.iter().map(|x| x.0.id.as_str()).collect::<Vec<_>>()).as_bytes())[..12].to_string(),
             level: v.level.clone(),
             when: v.when.clone(),
             surface: surface(sub.context, intent).into(),

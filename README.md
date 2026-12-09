@@ -9,9 +9,9 @@ its ECDSA key off: alerts a wallet can show as they are. Design and its review h
 ```ts
 import { createClient, resolve, FOOTER, learnMoreUrl } from '@pq-readiness/client';
 
-const pq = createClient({ base: 'https://pq.example.org', publicKey: PINNED_ED25519_KEY, storage });
+const pq = createClient({ base: 'https://pq.example.org', publicKeys: [PINNED_ED25519_KEY], storage });
 
-const account = await resolve(provider, address);                 // state, delegate, running code: your own RPC
+const account = await resolve(provider, address, { keccak256 });   // delegate, running code: your own RPC
 const report = await pq.checkAccount(account, { holdings, approved }); // decided on the device
 // before signing:
 await pq.checkTransaction(account, { to, data, authorization_list });
@@ -23,51 +23,64 @@ await pq.checkMigration(account, { holdings, destination });
 Every call resolves within `timeoutMs` (default 1.5 s) with a report or `{ status: 'unavailable' }`; nothing
 throws. A report has `alerts` (each with `level` critical/warning/info, `when`, `surface`, `headline`, `body`,
 `action`, a stable `id` and a `rev` for dismissals, the `relation` that explains why this user sees it) and the
-`findings` they cite. `verdict` is never a positive state. Render text as text; build links with `learnMoreUrl`;
-show `FOOTER` under any list of alerts. Caps: `maxLevel`, `surfaces`.
+`findings` they cite, and `coverage` (the account state it was decided for; `state_unknown` when the code could not
+be read; `skipped` for holdings or spenders that were not addresses). `verdict` is never a positive state. Render
+text as text; build links with `learnMoreUrl`; show `FOOTER` under any list of alerts. Caps: `maxLevel`, `surfaces`.
+Alerts with a level, time frame or surface the SDK does not know are dropped. Ethereum mainnet only.
 
 Rules a wallet should keep (they are why the demo looks the way it does):
 
-- A note never blocks a signature and never sits in the security engine's gate; it is a separate, grey-or-orange
-  line labelled "Quantum readiness".
+- A note never blocks a signature and never sits in the security engine's gate; it is a separate line labelled
+  "Quantum readiness", on a neutral surface (a dot carries the level), behind its own error boundary.
 - Signing screens show only `surface: 'signing'` alerts (what the action reaches); the account's own notes live on
   the account view. `critical` exists only for the wallet's own "turn the key off" flow and for an account whose
   key is already off.
 - No alert means nothing to show: never a green "safe" state. `unavailable` means "could not check", never "clear".
-- Say why the user sees it (`relation`), the registry's own rating for the contract's team, and the state date.
+- Say why the user sees it (`relation`), the state date, and how the card was made ("written with AI assistance, not
+  independently reviewed" when `evidence.reviews` is 0). The registry's severity rates the contract for its team,
+  not the user: keep it off the user's line.
 - No buttons that sign, send or approve inside an alert; "Learn more" goes to the pinned registry origin only.
-- Dismissals are stored by `id` and shown again when `rev` changes.
+- Dismissals are stored per account by `id` and shown again when `rev` changes.
+- Say when something could not be checked (`coverage.state_unknown`, holdings your wallet could not read).
 
 The SDK downloads one signed snapshot a day (about 1.8 MB gzipped today) and looks everything up locally: nothing
-about the user leaves the device. `mode: 'api'` posts requests to the server instead.
+about the user leaves the device. `mode: 'api'` posts requests to the server instead, and trusts it: nothing in an
+API answer is signed.
 
 ## Running it
 
 ```
 # 1. the registry's SQLite copy, with its own importer
 uv run --with pyyaml python <registry>/tools/ingest.py <registry> registry.db
-# 2. a snapshot, a diff against the published one; nothing is published yet
+# 2. a new release data/<serial>-<version>, with a diff against the published one; nothing is published yet
 cargo run --release -- build --registry-db registry.db --rules rules.toml --out data \
   --families <registry>/studies/eip-8151-impact/results/code_family.csv.gz --links links.tsv
-# 3. a person reads data/<version>/diff.json, then signs and publishes
+# 3. publish: it recomputes the diff against what is live and asks for --ack after a person read diff.json/diff.tsv
 cargo run --release -- keygen --out signing.key          # once; prints the public key wallets pin
-cargo run --release -- publish --data data --version <version> --sign-key signing.key
+cargo run --release -- publish --data data --release <release> --sign-key signing.key --pubkey <hex>
 # 4. serve (reloads data/current every 30 s; only verified datasets with --pubkey)
 cargo run --release -- serve --data data --addr 0.0.0.0:8080 --pubkey <hex>
+# nothing changed today, or roll back: a new release of an existing snapshot, then publish it
+cargo run --release -- reissue --data data --release <release>
 ```
 
-Endpoints: `POST /v1/check`, `GET /v1/health`, `GET /v1/manifest.json`, `GET /v1/manifest.json.sig`,
-`GET /v1/data/<snapshot>`. The last three are static files any CDN or mirror can serve.
+A release expires 14 days after it is built: a daily job that builds (or reissues) and publishes keeps it alive.
+Releases are never rewritten; a rollback is a reissue of the older release, which clients accept because its
+serial is higher.
+
+Endpoints: `POST /v1/check`, `GET /v1/health`, `GET /v1/manifest.signed.json` (the manifest's exact text and its
+signature in one file), `GET /v1/manifest.json`, `GET /v1/data/<snapshot>`. All but the first two are static files
+any CDN or mirror can serve from `data/current/`.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `rules.toml` | Relevance rules, protocol-change caps, account-state indicators, every sentence users see |
-| `links.tsv` | Curated links (contracts that rely on a finding's contract where no card check shows it) |
+| `links.tsv` | Curated links (contracts that rely on a finding's contract where no card check shows it), each with evidence anyone can re-run |
 | `src/` | `build` (registry to snapshot), `compose` (request to report), `serve`, `sign`, `dataset` |
 | `sdk/` | TypeScript client, zero dependencies: `resolve`, snapshot and API modes, the same lookup |
-| `spec/` | Fixture dataset and `vectors.json`: expected reports both implementations must give |
+| `spec/` | Fixture dataset and `vectors.json`: expected reports both implementations must give. `test-signing.key` signs the fixture only: never anything real |
 | `demo/` | The Rabby integration demo |
 
 ## Checks

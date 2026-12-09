@@ -21,3 +21,14 @@ gpv2settlement-9008d19f-cow-order-sig-scheme-select
 seaport-000000000000-seaport-order-sig
 morpho-bbbbbbbb-authorization-signature
 proxy-225d3822-safe-owner-ecdsa-keys
+withdrawalverifier-022891f9-privacy-pool-groth16
+commitmentverifier-a45aca86-privacy-pool-groth16
+update1g16verifier-cd6a87d3-lottery-groth16
+update3g16verifier-26fb9b04-lottery-groth16
+update5g16verifier-ad61d88f-lottery-groth16
+update11g16verifier-dbf505b7-lottery-groth16
+withdrawg16verifier-c043865f-lottery-groth16
+contract-c448f7d8-fixed-signer
+paymentchannels-d60eea94-signature-rechecked
+ybusd-fa59075d-signed-shortcut-lost
+contract-215e278c-rotate-signer-before-migrating

@@ -18,7 +18,7 @@ changed and why.
   running the same code (an EIP-7702 delegate, a proxy's implementation, a family's code hash); being a key the
   contract trusts (a signer, a wallet owner, a committee member); being able to fix it (`admin`, an owner that can
   replace the signer); calling it, approving it or holding it.
-- All of a wallet's needs fit in about 1 MB gzipped (9,717 public cards, about 29,000 keys).
+- All of a wallet's needs fit in about 1.8 MB gzipped (at `main` `d02272d`: 9,567 public cards, 28,004 keys).
 - Every source and review entry is `by: ai-assisted`; 8,250 confirmed notices have no review entry.
 
 ## 2. Principles
@@ -84,6 +84,13 @@ transactions are not parties.
 The SDK fills `account` from `eth_getCode`, the proxy slots and `eth_getProof` (the registry site's own live check,
 ported), and turns `tx` and `typed_data` into subjects on the device. The server accepts the same body.
 
+Each subject gets a context: `self` (the account), `delegate` (the logic it runs), `new_delegate` (an EIP-7702
+authorization), `target` (the transaction's `to`), `verifying` (typed data's verifying contract), `approved` (a
+spender in an approval, a permit or a message, which acts on the account's behalf), `holding` (a token it holds).
+When one finding reaches the account by several subjects, the alert keeps the most specific one (the delegate's
+logic, then the account itself, a new delegate, target, verifying, approved, holding): an account that runs a
+carded logic hears about the logic it runs.
+
 ### Alert
 
 ```json
@@ -98,37 +105,45 @@ ported), and turns `tx` and `typed_data` into subjects on the device. The server
 `rev` changes when the level, time frame, template or card claims change: a wallet stores a dismissal by `id` and
 shows the alert again on a new `rev`. The report carries `findings` (public card fields, registry text marked as
 such, evidence and review facts), `verdict` (`none | info | warning | critical`, only when `status` is `ok`), and
-`coverage` (`as_of`, subjects that could not be resolved).
+`coverage` (`as_of`, the account `state` the report was decided for, `state_unknown` when its code could not be read).
 
 ### Rules, resolved at build
 
 `rules.toml` holds an ordered list of rules over finding-side conditions (category, pattern, severity, impact,
-kind, role) and request-side ones (context, state, intent), a cap per protocol-change status, and the templates.
+kind, role, whether the card's contract is a token) and request-side ones (context, state, intent), a cap per
+protocol-change status, the templates, and `[names]` for project slugs that capitalisation gets wrong.
 The builder evaluates every relation against every request-side combination and writes, per relation, a few
 disjoint variants `{contexts, states, intents, level, when, surface, template}`. Clients test three set
 memberships: no rule language in the SDK, and an old SDK cannot misread a new rule.
 
+Alerts of one template fold into one line (`headline_many`, `body_many`, `action_many`, `also` lists the rest). A
+finding reached through shared code (`runs`) is dropped when the account's own card (or its delegate's) has the same
+pattern. A `rev` covers the folded findings too, so a new contract joining a dismissed line shows it again.
+
 Caps: `manifest.changes["eip-8151"].status` is `draft` today. While draft, an alert that depends on it is at most
-`info`, and at most `warning` in the wallet's own migration flow. `scheduled` lifts the caps and names the fork;
-`live` turns `before-fork` into `now`. A flip is a dataset update.
+`info`, and at most `warning` in the wallet's own migration flow. `scheduled` lifts the caps; `live` turns
+`before-fork` into `now`. A flip is a dataset update: the status and the templates' "a draft"/"would" wording both
+live in `rules.toml`, so they change in the same release.
 
 The table's intent, with the caps lifted:
 
 | Relation | Situation | Level, time frame |
 |---|---|---|
-| self is a `signer`/`owner`/`member` (PQ-17, PQ-15) | turning its key off | critical if funds-locked or funds-loss, else warning; "replace this key at the contract first" |
-| self is a `signer` | key already off | warning, now: "the contract no longer accepts this key; its admin has to replace it" |
-| self is a `fixer` | any | info: "you can fix it" |
-| self or delegate runs own-key-only logic (PQ-20) | turning the key off with it | critical; otherwise info "keep the delegation as it is" |
+| self is a `signer`/`owner`/`member` of a PQ-17 card | turning its key off | critical if funds-locked or funds-loss, else warning: "replace this key at the contract first"; when nothing can replace the key (a fixed-signer card): critical, "act there first" |
+| same | key already off | warning, now: "the contract no longer accepts this key" (its admin replaces it, or nobody can) |
+| self signed for a PQ-15 card (signatures re-checked later) | turning its key off | warning: "settle what others hold signed by this key first" |
+| self on a PQ-19 card (signed shortcut) | any | none: the key still acts by its own call |
+| self is a `fixer` | any | info: "as its admin, read the card" |
+| delegate runs own-key-only logic (PQ-20) | turning the key off with it | critical; otherwise info "keep the delegation as it is". Never through the card's sample account itself |
 | self is or runs a fixed-gas wallet (PQ-14, CRITICAL) | any | critical, before the fork |
-| self is a Safe or wallet with ECDSA owners (PQ-12) | any | warning, long term |
+| self is, or co-owns, a Safe or wallet with ECDSA owners (PQ-12) | any | info, long term (as exposed as a plain account) |
 | target or holding, PQ-16 (own signature releases funds) | `eoa`, `delegated` | warning, before key-off; `key-off`/`keyed`: critical, now |
-| target, PQ-19 or PQ-21 | `key-off`, `keyed` | info, now ("use the direct call") |
-| holding a PQ-1/2 token | `eoa`/`delegated` view or migration | info ("if EIP-8151 ships, turning the key off closes it; if not, move the balance when you migrate") |
-| holding anything permit-related | `contract` | none (no key recovers to a contract) |
-| target or component of a CRITICAL, funds-loss exposure (Tornado Cash pools) | transact | warning, long term |
+| target, PQ-19 or PQ-21 | `key-off`, `keyed` | info, now ("approve, or use the direct call") |
+| holding a token with ECDSA-only permits (PQ-1/2 or PQ-19) | `eoa`/`delegated` | info in view, warning in migration: "if EIP-8151 is active when you turn the key off, permits stop; if not, move the balance first" (one folded line) |
+| holding anything permit-related | `contract`, `unknown` | none (no key recovers to a contract; a state not read says nothing) |
+| target or component of a CRITICAL, funds-loss exposure (Tornado Cash's 19 pools, 0xbow's 12 pools, the FOOM lottery) | transact | warning, long term |
 | other quantum exposure at signing | | info for CRITICAL/HIGH, else none |
-| an approved spender with a PQ-1/2/4 card | view, approve | info |
+| an approved spender that accepts ECDSA-signed orders (PQ-1/2) | view: info; migration: warning "revoke first" | never on signing screens: nothing to decide there |
 
 ## 5. Architecture
 
@@ -139,29 +154,41 @@ flowchart LR
   F["code_family.csv.gz"] --> B
   L["links.tsv"] --> B
   RU["rules.toml"] --> B
-  B -->|"diff report vs stable"| ST["out/&lt;version&gt;/: manifest.json, snapshot.&lt;hash&gt;.json"]
-  ST -->|"pqready publish --sign-key (a person, after the diff)"| C["out/current + manifest.json.sig"]
+  B -->|"diff vs current"| ST["out/&lt;serial&gt;-&lt;version&gt;/: manifest.json, snapshot.&lt;hash&gt;.json, diff"]
+  ST -->|"pqready publish --sign-key --pubkey (a person, after the diff)"| C["out/current: + manifest.signed.json"]
+  ST -.->|"pqready reissue (new serial, same snapshot)"| ST
   C --> S["pqready serve (Rust, axum)"]
   C --> CDN["any static host"]
-  CDN -->|"daily: manifest, sig, snapshot"| SDK["SDK in the wallet: lookups on the device"]
+  CDN -->|"daily: manifest.signed.json, snapshot"| SDK["SDK in the wallet: lookups on the device"]
   S -->|"POST /v1/check (opt-in)"| W["clients without the snapshot"]
 ```
 
-- **`pqready build`** refuses a registry database not built from `main` of the canonical repository (unless told
-  otherwise for development), writes `out/<version>/` and a diff report against `current`.
-- **`pqready publish`** signs `manifest.json` (ed25519; the signature is `manifest.json.sig`, over the exact bytes)
-  and points `current` at the version with one rename. It refuses without `--ack` when the diff adds a `critical`,
-  changes more than 5 % of the `warning` and above, or drops 20 % of the keys. Rollback is `publish` of an older
-  version.
+- **`pqready build`** refuses a registry database not built from branch `main` (unless told otherwise for
+  development) and writes a new release `out/<serial>-<version>/`, never over an existing one, with `diff.json` (counts,
+  new project names, changed templates, moved change statuses) and `diff.tsv` (every changed link). It lists the
+  CRITICAL no-fix cards whose pools no link reaches.
+- **`pqready publish`** recomputes the diff against what is live, refuses without `--ack` when it adds a `critical`,
+  changes more than 5 % of the `warning` and above, drops 20 % of the keys, brings new project names into sentences,
+  changes template words or moves a change status; refuses a release whose serial is not above the live one; signs
+  `manifest.json` (ed25519, over the exact bytes), writes `manifest.signed.json` (the manifest's text and its
+  signature in one file, so a client never pairs a manifest with another's signature), checks it against the key
+  wallets pin (`--pubkey`), and points `current` at the release with one rename.
+- **`pqready reissue`** makes a new release of an existing snapshot with a new serial and expiry: the daily job on a
+  day nothing changed, and the rollback (reissue the older release, publish it; clients accept it because its serial
+  is higher).
 - **Manifest:** schema, version (content hash), `serial` (monotonic), `built_at`, `expires_at` (+14 days), registry
-  commit, the change statuses, the state indicators, `layout: "snapshot"`, the snapshot's file name and SHA-256.
-- **Server:** loads `current` into memory, re-checks it every 30 s, keeps the old one if a new one fails to load.
-  `POST /v1/check`, `GET /v1/health`, and the static files. No address is logged. Stateless: replicas and a CDN go in
-  front without code changes.
+  commit, the change statuses, `layout: "snapshot"`, the snapshot's file name and SHA-256, and `inputs` (rules
+  version, SHA-256 of rules, links and families) so anyone can rebuild it.
+- **Server:** loads `current` into memory, re-checks it every 30 s (another directory or another manifest), keeps the
+  old one if a new one fails to load, keeps serving the previous release's snapshot for clients that read its
+  manifest just before a publish, gzips the snapshot once. `POST /v1/check`, `GET /v1/health`, and the static
+  files. No address is logged. Stateless: replicas and a CDN go in front without code changes.
 - **SDK (TypeScript, zero dependencies):** snapshot mode by default (fetch, verify signature and hash, keep in a
-  storage adapter the wallet gives, refresh daily, refuse a lower serial or an expired snapshot); `resolve()`;
-  `checkAccount`, `checkAccounts`, `checkTransaction`, `checkTypedData`, `checkMigration`; wallet caps (`maxLevel`,
-  `surfaces`). Never throws. API mode is opt-in.
+  storage adapter the wallet gives, refresh daily with backoff after a failure, refuse a lower serial or an expired
+  snapshot, several pinned keys for rotation); `resolve()` with a deadline, and code hashes from a keccak the wallet
+  gives (else `eth_getProof`); `checkAccount`, `checkAccounts`, `checkTransaction`, `checkTypedData`,
+  `checkMigration`; wallet caps (`maxLevel`, `surfaces`); unknown levels, time frames and surfaces dropped. Never
+  throws; every call within its deadline, storage and RPC included. API mode is opt-in and trusts its host.
 
 ## 6. Failure modes
 
@@ -172,7 +199,9 @@ flowchart LR
 | A tampered mirror | injected text | signature over the manifest, hash of the snapshot, pinned key in the SDK; lower serials refused |
 | A card removed as not affected | stale alert | the snapshot expires; a dataset update removes it within a day |
 | A wrong alert reaches users | trust lost | candidates excluded; rules reviewed with vectors; kill path: a rule drops a finding or a pattern, published within a day |
-| RPC of the wallet down | state unknown | state `unknown`; the account's own relations still answer; `coverage` says what was not resolved |
+| RPC of the wallet down | state unknown | state `unknown` after the deadline; the account's own relations still answer; notes that need the state (holdings, delegation) stay silent and `coverage.state_unknown` says so |
+| A malformed holding or spender | | skipped and counted (`coverage.skipped`); the rest of the report stands |
+| A bad release published | wrong alerts | reissue the last good release and publish it: every client takes it, since its serial is higher |
 | Traffic spike | | static files; server stateless |
 
 ## 7. Privacy and security
@@ -181,15 +210,18 @@ flowchart LR
   keeps no body, and `GET` URLs carry no address.
 - `party` links of kind `fixer` name who controls a contract. They ship only inside the snapshot, without values;
   there is no lookup page for them.
-- Text: templates are ours, ASCII, with parameters limited to a humanised project slug, short addresses, a role, a
-  date and a count. The anti-phishing footer is fixed in the SDK: "This is a read-only note from the public
+- Text: templates are ours, ASCII, with parameters limited to a humanised project slug (with a reviewed `[names]`
+  table), short addresses, a role, a date and a count. Card texts the snapshot carries for display are ASCII with
+  web addresses and domain-like words masked, since deployer-chosen names reach them. The anti-phishing footer is fixed in the SDK: "This is a read-only note from the public
   registry. Nobody from this effort will ask for your keys, a signature, an approval or a transaction."
 - The wallet builds "Learn more" from a pinned origin and the card's address; no URL comes from data.
 
 ## 8. Doors left open
 
 - `layout: "filter+shards"` when the snapshot passes a few MB: a local filter of all keys, shards fetched on a hit.
-- A registry sidecar `parties.tsv` written by the recipes, which would replace the wording classifier.
+- A registry sidecar `parties.tsv` written by the recipes, which would replace the wording classifier (whole words of
+  each check's `says`; never a function name alone), and an `is_token` field, which would replace the issue-slug
+  heuristic.
 - Re-reading parties at the chain head; holders and approvals indexes; locales by template id; signed diffs.
 - Scale: CDN, replicas, per-IP limits.
 
@@ -197,11 +229,13 @@ flowchart LR
 
 Rabby is the only candidate where watch-only accounts reach the full signing screens with Sign disabled, so the demo
 runs on real mainnet addresses and nothing can be signed. The change is a separate, non-blocking lane next to
-Rabby's security engine (whose warnings disable Sign): one background service, one hook, one row, one drawer, six
-mount points (dashboard strip, account-list dot, transaction row, typed-data row, the EIP-7702 reject screen, the
-delegation list). Accounts: vitalik.eth (EIP-7702 delegation to Ambire's logic; DAI and USDe), a Trust Wallet
-delegated account, Orderly's swap signer, the EF DeFi multisig, a fixed-gas wallet, and a fresh account for the
-Tornado Cash deposit.
+Rabby's security engine (whose warnings disable Sign): one background service, one UI file, four mount points
+(dashboard strip, transaction row, typed-data row, the EIP-7702 reject screen), each behind its own error boundary,
+on neutral surfaces (only a dot carries the level), with dismissals per account. Accounts: vitalik.eth (EIP-7702 delegation to Ambire's logic; DAI and USDe), a Trust Wallet
+delegated account, Orderly's swap signer, the EF DeFi multisig, a fixed-gas wallet, and a throwaway key account
+for the dapp's requests (Tornado Cash deposit, Railgun, a send to the fixed-gas wallet, a 1inch approval, a
+Seaport order, a DAI permit, an EIP-7702 authorization). `demo/README.md` runs it; `demo/tour.mjs` takes every
+screenshot.
 
 ## 10. Changes from draft 1
 
@@ -220,13 +254,22 @@ Tornado Cash deposit.
 | `clear` verdict | no positive verdict; `coverage` | silence has many causes |
 | quantum exposure warnings at signing | info, except a deposit into a pool with no fix | about 29,000 warnings a day on the busiest contracts |
 
+Changed after the implementation review (`.work/review-impl-1.md`): releases by serial and never rewritten, reissue
+for expiry and rollback, one signed envelope, several pinned keys; party rules limited to PQ-17 (with fixed keys)
+and PQ-15; own-key rules through the delegate only; one rule for ECDSA-only permit tokens whatever the study;
+order signatures and approvals off the signing screens; typed data looked up by its spender and operator only;
+card texts masked; the SDK's deadlines cover storage and RPC; unknown words dropped; 0xbow's and FOOM's pools
+linked.
+
 Kept against a review: templates ship in the (signed) data, not compiled into the SDK, so wording can be fixed
 without an SDK release; wallets may override any template by id. The server also accepts a raw transaction, for
 clients without the SDK.
 
 ## 11. Open questions for Anon
 
-- Party links (signers, owners, fixers) are read from public card headers, but the card page does not show them.
-  Shipped in the snapshot only, as above?
+- Party links (signers, owners, fixers) are read from public card headers, but the card page does not show them
+  (`admin` is marked "not shown"). The snapshot ships 5,191 `fixer` links whose keys are those admins, so a reader
+  can map card to admin; the invariant PQR-PUBLIC-ONLY holds only in the letter (no `admin` field). The addresses
+  are public on chain and in the repository. Ship them (and reword the row), or drop `fixer` links?
 - Outreach first: should a named protocol's alert appear only some days after its team was told (a `notified` date)?
 - Who promotes a dataset to stable, and where does the signing key live?

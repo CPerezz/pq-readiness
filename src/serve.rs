@@ -22,6 +22,9 @@ pub struct AppState {
     root: PathBuf,
     pubkey: Option<String>,
     current: RwLock<Arc<Dataset>>,
+    /// The release before the current one: a client that read its manifest just before a publish still gets its
+    /// snapshot.
+    previous: RwLock<Option<Arc<Dataset>>>,
     /// The last reload that failed, while the previous dataset keeps serving.
     error: RwLock<Option<String>>,
     loaded_at: RwLock<String>,
@@ -33,33 +36,39 @@ impl AppState {
     }
 }
 
-/// `<root>/current`, else the newest dataset directory that loads (and verifies, with a key).
-fn initial(root: &std::path::Path, pubkey: Option<&str>) -> Result<Dataset, String> {
+/// `<root>/current`, else the release with the highest serial that loads (and verifies, with a key), with the
+/// reason it fell back.
+fn initial(root: &std::path::Path, pubkey: Option<&str>) -> Result<(Dataset, Option<String>), String> {
     match Dataset::load(&root.join("current"), pubkey) {
-        Ok(d) => Ok(d),
+        Ok(d) => Ok((d, None)),
         Err(e) => {
             eprintln!("current dataset unusable ({e}); trying older ones");
-            let mut dirs: Vec<_> = std::fs::read_dir(root)
+            let mut found: Vec<Dataset> = std::fs::read_dir(root)
                 .map_err(|e| e.to_string())?
                 .filter_map(Result::ok)
-                .filter(|d| d.path().join("manifest.json").exists() && !d.file_name().to_string_lossy().starts_with('.'))
+                .filter(|d| !d.file_name().to_string_lossy().starts_with('.') && d.file_name() != "current")
+                .filter_map(|d| Dataset::load(&d.path(), pubkey).ok())
                 .collect();
-            dirs.sort_by_key(|d| std::cmp::Reverse(d.metadata().and_then(|m| m.modified()).ok()));
-            dirs.iter().find_map(|d| Dataset::load(&d.path(), pubkey).ok()).ok_or_else(|| format!("no usable dataset under {}", root.display()))
+            found.sort_by_key(|d| d.manifest.serial);
+            let d = found.pop().ok_or_else(|| format!("no usable dataset under {}", root.display()))?;
+            let why = format!("current unusable ({e}); serving {}", d.dir.display());
+            Ok((d, Some(why)))
         }
     }
 }
 
-/// Swaps in the dataset `current` points at when it changed; a dataset that fails to load or verify is reported
-/// on `/v1/health` and the old one keeps serving.
+/// Swaps in the dataset `current` points at when it changed (another directory, or another manifest); a dataset
+/// that fails to load or verify is reported on `/v1/health` and the old one keeps serving.
 fn reload(st: &AppState) {
-    let target = std::fs::read_link(st.root.join("current")).ok().map(|p| p.to_string_lossy().to_string());
-    if target.as_deref() == Some(st.ds().manifest.version.as_str()) {
+    let cur = st.root.join("current");
+    let ds = st.ds();
+    if cur.canonicalize().ok().as_ref() == Some(&ds.dir) && std::fs::read(cur.join("manifest.json")).ok().as_ref() == Some(&ds.manifest_bytes) {
         return;
     }
-    match Dataset::load(&st.root.join("current"), st.pubkey.as_deref()) {
+    match Dataset::load(&cur, st.pubkey.as_deref()) {
         Ok(d) => {
             eprintln!("dataset {} loaded (serial {})", d.manifest.version, d.manifest.serial);
+            *st.previous.write().unwrap() = Some(st.ds());
             *st.current.write().unwrap() = Arc::new(d);
             *st.error.write().unwrap() = None;
             *st.loaded_at.write().unwrap() = crate::rfc3339(crate::now_secs());
@@ -81,6 +90,7 @@ async fn health(State(st): State<Arc<AppState>>) -> Response {
     let expired = crate::rfc3339(crate::now_secs()) > m.expires_at;
     Json(serde_json::json!({
         "status": if expired { "expired" } else { "ok" },
+        "release": ds.dir.file_name().map(|n| n.to_string_lossy().to_string()),
         "version": m.version, "serial": m.serial, "registry_commit": m.registry_commit,
         "built_at": m.built_at, "expires_at": m.expires_at, "loaded_at": *st.loaded_at.read().unwrap(),
         "signed": ds.signature.is_some(), "counts": m.counts, "changes": m.changes,
@@ -104,6 +114,16 @@ async fn check_one(State(st): State<Arc<AppState>>, body: Result<Json<CheckReque
     }
 }
 
+/// The manifest's exact text and its signature in one file, so a client never pairs a manifest with the signature
+/// of another.
+async fn signed(State(st): State<Arc<AppState>>) -> Response {
+    let ds = st.ds();
+    match crate::build::envelope(&ds.manifest_bytes, ds.signature.as_deref()) {
+        Ok(b) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=300")], b).into_response(),
+        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
 /// `manifest.json` exactly as signed, so that its signature verifies.
 async fn manifest(State(st): State<Arc<AppState>>) -> Response {
     let ds = st.ds();
@@ -117,16 +137,31 @@ async fn signature(State(st): State<Arc<AppState>>) -> Response {
     }
 }
 
-/// The snapshot the manifest names, cached forever (its name carries its hash).
-async fn data(State(st): State<Arc<AppState>>, Path(path): Path<String>) -> Response {
-    let ds = st.ds();
-    if path != ds.manifest.snapshot.path {
-        return err(StatusCode::NOT_FOUND, "not a file of the current dataset");
+/// The snapshot the current (or the previous) manifest names, from memory, gzipped once; cached forever (its name
+/// carries its hash).
+async fn data(State(st): State<Arc<AppState>>, Path(path): Path<String>, headers: axum::http::HeaderMap) -> Response {
+    let ds = [Some(st.ds()), st.previous.read().unwrap().clone()].into_iter().flatten().find(|d| d.manifest.snapshot.path == path);
+    let Some(ds) = ds else { return err(StatusCode::NOT_FOUND, "not a file of the current dataset") };
+    let cache = (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+    let json = (header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    let gzip = headers.get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("gzip"));
+    if !gzip {
+        return ([json, cache], ds.snapshot_bytes.clone()).into_response();
     }
-    match tokio::fs::read(ds.dir.join(&path)).await {
-        Ok(b) => ([(header::CONTENT_TYPE, "application/json"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], b).into_response(),
-        Err(e) => err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    }
+    let ds2 = ds.clone();
+    let gz = tokio::task::spawn_blocking(move || {
+        ds2.snapshot_gz
+            .get_or_init(|| {
+                use std::io::Write;
+                let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+                let _ = e.write_all(&ds2.snapshot_bytes);
+                e.finish().unwrap_or_default()
+            })
+            .clone()
+    })
+    .await
+    .unwrap_or_default();
+    ([json, cache, (header::CONTENT_ENCODING, HeaderValue::from_static("gzip")), (header::VARY, HeaderValue::from_static("accept-encoding"))], gz).into_response()
 }
 
 pub fn router(st: Arc<AppState>) -> Router {
@@ -138,6 +173,7 @@ pub fn router(st: Arc<AppState>) -> Router {
     Router::new()
         .route("/v1/health", get(health))
         .route("/v1/check", post(check_one))
+        .route("/v1/manifest.signed.json", get(signed))
         .route("/v1/manifest.json", get(manifest))
         .route("/v1/manifest.json.sig", get(signature))
         .route("/v1/data/{path}", get(data))
@@ -153,12 +189,13 @@ pub fn router(st: Arc<AppState>) -> Router {
 }
 
 pub fn state(root: PathBuf, pubkey: Option<String>) -> Result<Arc<AppState>, String> {
-    let ds = initial(&root, pubkey.as_deref())?;
+    let (ds, fallback) = initial(&root, pubkey.as_deref())?;
     Ok(Arc::new(AppState {
         root,
         pubkey,
         current: RwLock::new(Arc::new(ds)),
-        error: RwLock::new(None),
+        previous: RwLock::new(None),
+        error: RwLock::new(fallback),
         loaded_at: RwLock::new(crate::rfc3339(crate::now_secs())),
     }))
 }

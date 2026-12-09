@@ -12,6 +12,9 @@ pub struct Dataset {
     pub manifest_bytes: Vec<u8>,
     pub signature: Option<Vec<u8>>,
     pub snapshot: Snapshot,
+    /// The snapshot file as stored, and gzipped once on first use (the server sends these bytes).
+    pub snapshot_bytes: Vec<u8>,
+    pub snapshot_gz: std::sync::OnceLock<Vec<u8>>,
     pub dir: PathBuf,
 }
 
@@ -40,7 +43,7 @@ impl Dataset {
         }
         let snapshot: Snapshot = serde_json::from_slice(&bytes).map_err(|e| format!("{p}: {e}"))?;
         check(&snapshot)?;
-        Ok(Dataset { manifest, manifest_bytes, signature, snapshot, dir })
+        Ok(Dataset { manifest, manifest_bytes, signature, snapshot, snapshot_bytes: bytes, snapshot_gz: Default::default(), dir })
     }
 }
 

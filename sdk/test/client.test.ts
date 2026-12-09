@@ -1,16 +1,30 @@
 // The client's promises to a wallet: it never throws and never waits past its timeout; it accepts only a signed,
 // unexpired dataset whose serial does not go back; it answers from the snapshot it holds when the network fails.
 import { expect, test } from 'bun:test';
-import { createClient, FOOTER, learnMoreUrl, resolve, typedDataRef, type Storage } from '../src/index';
+import { createClient, type ClientOptions, FOOTER, learnMoreUrl, resolve, typedDataRef, type Storage } from '../src/index';
 
 const root = new URL('../../spec/', import.meta.url);
 const dir = new URL('fixture/data/current/', root);
-const manifestText = await Bun.file(new URL('manifest.json', dir)).text();
-const sig = await Bun.file(new URL('manifest.json.sig', dir)).text();
+const envelopeText = await Bun.file(new URL('manifest.signed.json', dir)).text();
+const manifestText: string = JSON.parse(envelopeText).manifest;
 const manifest = JSON.parse(manifestText);
 const snapshotText = await Bun.file(new URL(manifest.snapshot.path, dir)).text();
 const publicKey = (await Bun.file(new URL('test-signing.pub', root)).text()).trim();
 const built = new Date(manifest.built_at).getTime();
+
+// The fixture's test key, to sign releases the tests make up (a reissue, a rollback).
+const b64url = (b: Uint8Array) => Buffer.from(b).toString('base64url');
+const fromHex = (h: string) => Uint8Array.from(Buffer.from(h.trim(), 'hex'));
+const seed = await Bun.file(new URL('test-signing.key', root)).text();
+const signingKey = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', d: b64url(fromHex(seed)), x: b64url(fromHex(publicKey)) }, { name: 'Ed25519' }, false, ['sign']);
+const sha = async (t: string) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).toString('hex');
+async function release(changes: Record<string, unknown>, snapshot = snapshotText) {
+  const digest = await sha(snapshot);
+  const m = { ...manifest, version: digest.slice(0, 16), snapshot: { path: `snapshot.${digest.slice(0, 16)}.json`, sha256: digest, bytes: snapshot.length }, ...changes };
+  const text = JSON.stringify(m);
+  const sig = Buffer.from(await crypto.subtle.sign({ name: 'Ed25519' }, signingKey, new TextEncoder().encode(text))).toString('hex');
+  return { m, files: { '/v1/manifest.signed.json': JSON.stringify({ manifest: text, sig }), [`/v1/data/${m.snapshot.path}`]: snapshot } as Files };
+}
 
 const signer = { address: '0x8c4d6660946b028860f5e01fc60fea18ef3bbdff', state: 'eoa' as const };
 
@@ -35,13 +49,12 @@ function server(files: Files) {
 }
 
 const good: Files = {
-  '/v1/manifest.json': manifestText,
-  '/v1/manifest.json.sig': sig,
+  '/v1/manifest.signed.json': envelopeText,
   [`/v1/data/${manifest.snapshot.path}`]: snapshotText,
 };
 
-const client = (files: Files, extra: Partial<Parameters<typeof createClient>[0]> = {}) =>
-  createClient({ base: 'https://pq.test', publicKey, fetch: server(files).f, now: () => built + 1000, ...extra });
+const client = (files: Files, extra: Partial<ClientOptions> = {}) =>
+  createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: server(files).f, now: () => built + 1000, ...extra });
 
 test('answers from a signed snapshot', async () => {
   const r = await client(good).checkAccount(signer);
@@ -50,9 +63,15 @@ test('answers from a signed snapshot', async () => {
 });
 
 test('refuses a manifest whose signature does not verify', async () => {
-  const tampered = manifestText.replace('"serial": ', '"serial": 1');
-  const r = await client({ ...good, '/v1/manifest.json': tampered }).checkAccount(signer);
+  const env = JSON.parse(envelopeText);
+  const tampered = JSON.stringify({ ...env, manifest: manifestText.replace('"serial": ', '"serial": 1') });
+  const r = await client({ ...good, '/v1/manifest.signed.json': tampered }).checkAccount(signer);
   expect(r.status).toBe('unavailable');
+});
+
+test('accepts a manifest signed by any pinned key (key rotation)', async () => {
+  const r = await client(good, { publicKeys: ['00'.repeat(32), publicKey] }).checkAccount(signer);
+  expect(r.status).toBe('ok');
 });
 
 test('refuses an unsigned dataset without a key unless told otherwise', async () => {
@@ -82,9 +101,17 @@ test('refuses a serial lower than one it has seen', async () => {
 test('resolves within its timeout when the network hangs, and never throws', async () => {
   const hang = () => new Promise<Response>(() => {});
   const t0 = Date.now();
-  const r = await createClient({ base: 'https://pq.test', publicKey, fetch: server({ '/v1/manifest.json': hang }).f, timeoutMs: 200 }).checkAccount(signer);
+  const r = await createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: server({ '/v1/manifest.signed.json': hang }).f, timeoutMs: 200 }).checkAccount(signer);
   expect(r.status).toBe('unavailable');
   expect(Date.now() - t0).toBeLessThan(1000);
+  const stuck: Storage = { get: () => new Promise(() => {}), set: async () => {} };
+  const t1 = Date.now();
+  const s = await createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: server({ '/v1/manifest.signed.json': hang }).f, storage: stuck, timeoutMs: 200 }).checkAccount(signer);
+  expect(s.status).toBe('unavailable');
+  expect(Date.now() - t1).toBeLessThan(1000);
+  const t2 = Date.now();
+  expect((await resolve({ request: hang }, '0x' + '44'.repeat(20), { timeoutMs: 200 })).state).toBe('unknown');
+  expect(Date.now() - t2).toBeLessThan(1000);
   const api = await createClient({ base: 'https://pq.test', mode: 'api', fetch: server({ '/v1/check': hang }).f, timeoutMs: 200 }).checkAccount(signer);
   expect(api.status).toBe('unavailable');
 });
@@ -93,7 +120,7 @@ test('keeps answering from the snapshot it holds when a refresh fails', async ()
   let up = true;
   const files: Files = Object.fromEntries(Object.entries(good).map(([k, v]) => [k, () => (up ? new Response(v as string) : new Response('down', { status: 503 }))]));
   let t = built + 1000;
-  const c = createClient({ base: 'https://pq.test', publicKey, fetch: server(files).f, now: () => t, refreshMs: 1000 });
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: server(files).f, now: () => t, refreshMs: 1000 });
   expect((await c.checkAccount(signer)).status).toBe('ok');
   up = false;
   t += 5000;
@@ -101,6 +128,61 @@ test('keeps answering from the snapshot it holds when a refresh fails', async ()
   await c.refresh();
   expect(c.status().error).toContain('503');
   expect((await c.checkAccount(signer)).status).toBe('ok');
+});
+
+test('after a failed refresh it waits before trying again, and restores the snapshot once for many checks', async () => {
+  let up = true;
+  const files: Files = Object.fromEntries(Object.entries(good).map(([k, v]) => [k, () => (up ? new Response(v as string) : new Response('down', { status: 503 }))]));
+  const srv = server(files);
+  let t = built + 1000;
+  const mem = new Map<string, string>();
+  let reads = 0;
+  const storage: Storage = { get: async (k) => (reads++, mem.get(k)), set: async (k, v) => void mem.set(k, v) };
+  await createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: srv.f, now: () => t, storage }).checkAccount(signer);
+  up = false;
+  t += 86_400_000 + 1;
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: srv.f, now: () => t, storage });
+  reads = 0;
+  srv.calls.length = 0;
+  const all = await Promise.all(Array.from({ length: 20 }, () => c.checkAccount(signer)));
+  expect(all.every((r) => r.status === 'ok')).toBe(true);
+  expect(reads).toBeLessThanOrEqual(4);
+  const manifests = () => srv.calls.filter((p) => p.endsWith('manifest.signed.json')).length;
+  await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < 10; i++) await c.checkAccount(signer);
+  expect(manifests()).toBe(1);
+  t += 300_001;
+  await c.checkAccount(signer);
+  expect(manifests()).toBe(2);
+});
+
+test('a rollback published as a reissue reaches a client that saw the later release', async () => {
+  const b = await release({ serial: manifest.serial + 1 }, snapshotText.replaceAll('Nothing to do today.', 'Nothing to do yet.'));
+  const back = await release({ serial: manifest.serial + 2 });
+  let files: Files = good;
+  let t = built + 1000;
+  const c = createClient({ base: 'https://pq.test', publicKeys: [publicKey], fetch: ((i: RequestInfo | URL, init?: RequestInit) => server(files).f(i, init)) as typeof fetch, now: () => t, refreshMs: 1 });
+  const action = async () => {
+    const r = await c.checkAccount(signer);
+    return r.status === 'ok' ? r.alerts[0].action : r.reason;
+  };
+  const a = await action();
+  files = b.files;
+  t += 10;
+  await c.refresh();
+  expect(await action()).toContain('Nothing to do yet.');
+  files = back.files;
+  t += 10;
+  await c.refresh();
+  expect(await action()).toBe(a);
+  expect(c.status().serial).toBe(manifest.serial + 2);
+});
+
+test('an alert with a level, time frame or surface the client does not know is dropped, never promoted', async () => {
+  const alert = { id: 'x:self', rev: '1', level: 'notice', when: 'now', surface: 'account', template: 't', params: {}, headline: 'h', body: 'b', action: 'a', rule: 'r', relation: { context: 'self', kind: 'contract', key: '0x' }, depends_on: [], finding: 'x' };
+  const files: Files = { '/v1/check': () => new Response(JSON.stringify({ schema: 1, status: 'ok', verdict: 'critical', alerts: [alert, { ...alert, level: 'info', when: 'someday' }], findings: {}, dataset: {}, coverage: {} })) };
+  const r = await createClient({ base: 'https://pq.test', mode: 'api', fetch: server(files).f }).checkAccount(signer);
+  expect(r.status === 'ok' && [r.alerts, r.verdict]).toEqual([[], 'none']);
 });
 
 test('survives a restart from storage without the network', async () => {
@@ -149,23 +231,30 @@ test('resolve reads delegation, key-off, proxies and code hashes through the pro
     },
   });
   expect(await resolve(provider('0x'), '0xAA' + '00'.repeat(19))).toEqual({ address: '0xaa' + '00'.repeat(19), state: 'eoa' });
+  // Short code is left for the decision to classify with the snapshot's indicator table.
   const del = await resolve(provider('0xef0100' + d), '0x' + '11'.repeat(20));
-  expect(del.state).toBe('delegated');
-  expect(del.delegate).toBe('0x' + d);
-  expect(del.code_hashes).toEqual([hash]);
-  expect((await resolve(provider('0xef0101' + d), '0x' + '11'.repeat(20))).state).toBe('key-off');
-  expect((await resolve(provider('0xef01018141'), '0x' + '11'.repeat(20))).state).toBe('keyed');
-  const proxy = await resolve(provider('0x6080', { '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc': impl }), '0x' + '22'.repeat(20));
+  expect([del.state, del.code, del.delegate, del.code_hashes]).toEqual([undefined, '0xef0100' + d, '0x' + d, [hash]]);
+  const off = await resolve(provider('0xef0101' + d), '0x' + '11'.repeat(20));
+  expect([off.state, off.delegate]).toEqual([undefined, '0x' + d]);
+  expect((await resolve(provider('0xef01018141'), '0x' + '11'.repeat(20))).code).toBe('0xef01018141');
+  const long = '0x6080' + '00'.repeat(40);
+  const proxy = await resolve(provider(long, { '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc': impl }), '0x' + '22'.repeat(20));
   expect(proxy.state).toBe('contract');
   expect(proxy.running).toEqual(['0x41675c099f32341bf84bfc5382af534df5c7461a']);
   const broken = await resolve({ request: async () => { throw new Error('rpc down'); } }, '0x' + '33'.repeat(20));
   expect(broken.state).toBe('unknown');
+  // Code read, proxy slots refused: still a contract.
+  const partial = await resolve({ request: async ({ method }) => { if (method === 'eth_getCode') return long; throw new Error('refused'); } }, '0x' + '55'.repeat(20));
+  expect(partial.state).toBe('contract');
+  // With a keccak, code hashes come from the code itself, without eth_getProof.
+  const k = await resolve({ request: async ({ method }) => { if (method === 'eth_getCode') return long; if (method === 'eth_getStorageAt') return '0x' + '00'.repeat(32); throw new Error(method); } }, '0x' + '66'.repeat(20), { keccak256: () => hash });
+  expect(k.code_hashes).toEqual([hash]);
 });
 
-test('typed data: the verifying contract and the addresses of the message, never the account itself', () => {
+test('typed data: the verifying contract and the spenders or operators of the message, nothing else', () => {
   const me = '0x' + '11'.repeat(20);
-  const r = typedDataRef(JSON.stringify({ domain: { verifyingContract: '0x6B175474E89094C44Da98b954EedeAC495271d0F' }, message: { holder: me, spender: '0x' + '22'.repeat(20), nested: { x: ['0x' + '33'.repeat(20)] } } }), me);
-  expect(r).toEqual({ verifying_contract: '0x6b175474e89094c44da98b954eedeac495271d0f', addresses: ['0x' + '22'.repeat(20), '0x' + '33'.repeat(20)] });
+  const r = typedDataRef(JSON.stringify({ domain: { verifyingContract: '0x6B175474E89094C44Da98b954EedeAC495271d0F' }, message: { holder: me, spender: '0x' + '22'.repeat(20), nested: { x: ['0x' + '33'.repeat(20)], operator: '0x' + '44'.repeat(20) }, zone: '0x' + '55'.repeat(20) } }), me);
+  expect(r).toEqual({ verifying_contract: '0x6b175474e89094c44da98b954eedeac495271d0f', addresses: ['0x' + '22'.repeat(20), '0x' + '44'.repeat(20)] });
   expect(typedDataRef('not json')).toEqual({});
 });
 

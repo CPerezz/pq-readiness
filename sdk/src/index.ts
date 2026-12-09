@@ -2,16 +2,17 @@
  * PQ readiness for wallets: what the post-quantum findings registry says about an account, a transaction, a
  * signature request, or an account about to turn its ECDSA key off.
  *
- *   const pq = createClient({ base: 'https://pq.example.org', publicKey: PINNED_KEY, storage });
+ *   const pq = createClient({ base: 'https://pq.example.org', publicKeys: [PINNED_KEY], storage });
  *   const account = await resolve(provider, address);          // state, delegate, running code: the wallet's RPC
  *   const report = await pq.checkAccount(account, { holdings }); // decided on the device
  *
  * Snapshot mode (the default) downloads one signed file a day and answers every question locally: nothing about the
- * user leaves the device and no network call sits on the signing path. API mode posts the request to the server.
+ * user leaves the device and no network call sits on the signing path. API mode posts the request to the server,
+ * and trusts it: nothing in an API answer is signed.
  * Zero dependencies. No call throws; every call resolves within `timeoutMs` with a report or `unavailable`.
  */
 import { BadRequest, decide, type Indicator, type Snapshot } from './lookup';
-import type { Account, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable } from './types';
+import type { Account, CheckRequest, Finding, Level, Report, Result, Surface, Tx, TypedDataRef, Unavailable, When } from './types';
 
 export * from './types';
 export { addressArgs, decide, type Snapshot } from './lookup';
@@ -46,11 +47,11 @@ export interface Manifest {
 }
 
 export interface ClientOptions {
-  /** Serves `/v1/manifest.json`, `/v1/manifest.json.sig`, `/v1/data/<snapshot>` and (API mode) `/v1/check`. */
+  /** Serves `/v1/manifest.signed.json`, `/v1/data/<snapshot>` and (API mode) `/v1/check`. */
   base: string;
   mode?: 'snapshot' | 'api';
-  /** Ed25519 public key (hex) the manifest must be signed with. */
-  publicKey?: string;
+  /** Ed25519 public keys (hex), any of which may sign the manifest: the current one and its successor. */
+  publicKeys?: string[];
   /** Accept an unsigned dataset (development only). */
   allowUnsigned?: boolean;
   storage?: Storage;
@@ -88,7 +89,11 @@ export interface Extra {
 }
 
 const LEVELS: Level[] = ['critical', 'warning', 'info'];
+const WHENS: When[] = ['now', 'before-key-off', 'before-fork', 'long-term'];
+const SURFACES: Surface[] = ['account', 'signing', 'migration'];
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+/** The first retry after a failed refresh; each further failure doubles it, up to `refreshMs`. */
+const RETRY_MS = 300_000;
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s: string) => {
   const h = s.trim().replace(/^0x/, '');
@@ -96,18 +101,25 @@ const unhex = (s: string) => {
   for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(2 * i, 2 * i + 2), 16);
   return out;
 };
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function unavailable(reason: string): Unavailable {
   return { status: 'unavailable', reason, alerts: [] };
 }
 
 async function webSha256(bytes: Uint8Array): Promise<string> {
-  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))));
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource)));
 }
 
-async function webVerify(publicKeyHex: string, message: Uint8Array, signatureHex: string): Promise<boolean> {
-  const key = await crypto.subtle.importKey('raw', unhex(publicKeyHex), { name: 'Ed25519' }, false, ['verify']);
-  return crypto.subtle.verify({ name: 'Ed25519' }, key, unhex(signatureHex), new Uint8Array(message));
+async function webVerify(publicKeyHex: string, msg: Uint8Array, signatureHex: string): Promise<boolean> {
+  const key = await crypto.subtle.importKey('raw', unhex(publicKeyHex) as BufferSource, { name: 'Ed25519' }, false, ['verify']);
+  return crypto.subtle.verify({ name: 'Ed25519' }, key, unhex(signatureHex) as BufferSource, msg as BufferSource);
+}
+
+/** Resolves to `fallback` once `ms` have passed, whatever `p` does. */
+function within<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<T>((res) => (timer = setTimeout(() => res(fallback), Math.max(0, ms))))]).finally(() => timer !== undefined && clearTimeout(timer));
 }
 
 /** The shape this client relies on, checked on every report that comes from the network. */
@@ -124,7 +136,11 @@ function isManifest(m: unknown): m is Manifest {
   return o.schema === 1 && o.layout === 'snapshot' && typeof o.serial === 'number' && typeof o.expires_at === 'string' && !!s && typeof s.path === 'string' && typeof s.sha256 === 'string';
 }
 
-/** The verifying contract and every address-valued field of an EIP-712 request (`eth_signTypedData_v4`). */
+/**
+ * The verifying contract of an EIP-712 request (`eth_signTypedData_v4`) and the spenders and operators it names
+ * (fields `spender` and `operator`, at any depth): only those act for the account. Other addresses (tokens, zones,
+ * receivers) are not looked up.
+ */
 export function typedDataRef(typedData: unknown, account?: string): TypedDataRef {
   let td: unknown = typedData;
   if (typeof td === 'string') {
@@ -137,16 +153,17 @@ export function typedDataRef(typedData: unknown, account?: string): TypedDataRef
   const field = (o: unknown, k: string): unknown => (o && typeof o === 'object' && k in o ? (o as Record<string, unknown>)[k] : undefined);
   const out = new Set<string>();
   const walk = (v: unknown, depth: number) => {
-    if (depth > 8) return;
-    if (typeof v === 'string' && ADDRESS.test(v)) out.add(v.toLowerCase());
-    else if (Array.isArray(v)) v.slice(0, 64).forEach((x) => walk(x, depth + 1));
-    else if (v && typeof v === 'object') Object.values(v).slice(0, 64).forEach((x) => walk(x, depth + 1));
+    if (depth > 8 || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) return v.slice(0, 64).forEach((x) => walk(x, depth + 1));
+    for (const [k, x] of Object.entries(v).slice(0, 64)) {
+      if (/^(spender|operator)$/i.test(k) && typeof x === 'string' && ADDRESS.test(x)) out.add(x.toLowerCase());
+      else walk(x, depth + 1);
+    }
   };
   walk(field(td, 'message'), 0);
   const vc = field(field(td, 'domain'), 'verifyingContract');
   const verifying = typeof vc === 'string' && ADDRESS.test(vc) ? vc.toLowerCase() : undefined;
   if (account) out.delete(account.toLowerCase());
-  if (verifying) out.delete(verifying);
   return { verifying_contract: verifying, addresses: [...out].slice(0, 32) };
 }
 
@@ -156,14 +173,20 @@ export interface Provider {
   request(a: { method: string; params?: unknown[] }): Promise<unknown>;
 }
 
+export interface ResolveOptions {
+  /** Upper bound of the whole read. Default 3000 ms; past it the state is `unknown`. */
+  timeoutMs?: number;
+  /** Keccak-256 of 0x-hex bytes, as 0x-hex: code hashes are then computed from `eth_getCode`; without it they come
+   * from `eth_getProof`, which some endpoints refuse. */
+  keccak256?: (hex: string) => string;
+}
+
 const SLOT_IMPL = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const SLOT_BEACON = '0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50';
 const SLOT_ZOS = '0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036a5a723fd8ee048ed3f8c3';
-export const DEFAULT_INDICATORS: Indicator[] = [
-  { prefix: '0xef0100', len: 23, state: 'delegated', delegate: true },
-  { prefix: '0xef01018141', len: 5, state: 'keyed' },
-  { prefix: '0xef0101', len: 23, state: 'key-off', delegate: true },
-];
+/** Short code whose 20 bytes after the 3-byte prefix name a delegate. Which state such code means is read from the
+ * snapshot's own indicator table when the report is decided, so a new indicator is a data update. */
+const DELEGATING = ['0xef0100', '0xef0101'];
 
 const slotAddress = (v: unknown) => {
   const s = typeof v === 'string' ? v.toLowerCase() : '';
@@ -171,48 +194,43 @@ const slotAddress = (v: unknown) => {
 };
 
 /**
- * The account's state and the code it runs, as the registry site's own live check reads them: an EIP-7702 or
- * key-off delegate, EIP-1167 clones, EIP-1967, beacon and zOS proxies, Safe proxies, one inner proxy hop, and the
- * code hashes (`eth_getProof`) of what runs. A failed read gives state `unknown`; nothing throws.
+ * The account and the code it runs, as the registry site's own live check reads them: an EIP-7702 or key-off
+ * delegate, EIP-1167 clones, EIP-1967, beacon and zOS proxies, Safe proxies, one inner proxy hop, and the code
+ * hashes of what runs. Code of at most 23 bytes is returned as `code` for the decision to classify. A failed read
+ * of the code gives state `unknown`; a failed proxy read keeps what was read. Nothing throws.
  */
-export async function resolve(provider: Provider, address: string, indicators: Indicator[] = DEFAULT_INDICATORS): Promise<Account> {
-  const rpc = (method: string, params: unknown[]) => provider.request({ method, params });
-  try {
-    const a = address.toLowerCase();
-    const code = String(await rpc('eth_getCode', [a, 'latest'])).toLowerCase();
+export async function resolve(provider: Provider, address: string, o: ResolveOptions = {}): Promise<Account> {
+  const a = address.toLowerCase();
+  const read = async (): Promise<Account> => {
+    const rpc = (method: string, params: unknown[]) => provider.request({ method, params });
+    const getCode = async (x: string) => String(await rpc('eth_getCode', [x, 'latest'])).toLowerCase();
+    const code = await getCode(a);
+    if (!/^0x([0-9a-f]{2})*$/.test(code)) return { address: a, state: 'unknown' };
     const size = (code.length - 2) / 2;
-    if (code === '0x' || size === 0) return { address: a, state: 'eoa' };
-    const ind = indicators.find((i) => code.startsWith(i.prefix) && size === i.len);
+    if (size === 0) return { address: a, state: 'eoa' };
     const account: Account = { address: a };
     const running: string[] = [];
-    let ownHash = false;
     // Only a delegate or a clone's target is followed one hop further (a proxy behind it), as the site does.
     let hop = false;
-    if (ind) {
-      account.state = ind.state as Account['state'];
+    if (size <= 23) {
       account.code = code;
-      if (ind.delegate) {
+      if (size === 23 && DELEGATING.some((p) => code.startsWith(p))) {
         account.delegate = '0x' + code.slice(8, 48);
         running.push(account.delegate);
         hop = true;
       }
     } else {
       account.state = 'contract';
-      ownHash = true;
       if (code.startsWith('0x363d3d373d3d3d363d73')) {
         running.push('0x' + code.slice(22, 62));
         hop = true;
       } else {
-        const [impl, beacon, zos, slot0] = await Promise.all([
-          rpc('eth_getStorageAt', [a, SLOT_IMPL, 'latest']),
-          rpc('eth_getStorageAt', [a, SLOT_BEACON, 'latest']),
-          rpc('eth_getStorageAt', [a, SLOT_ZOS, 'latest']),
-          rpc('eth_getStorageAt', [a, '0x0', 'latest']),
-        ]);
+        const slot = (s: string) => rpc('eth_getStorageAt', [a, s, 'latest']).catch(() => undefined);
+        const [impl, beacon, zos, slot0] = await Promise.all([slot(SLOT_IMPL), slot(SLOT_BEACON), slot(SLOT_ZOS), slot('0x0')]);
         const b = slotAddress(beacon);
         const target =
           slotAddress(impl) ??
-          (b ? slotAddress(await rpc('eth_call', [{ to: b, data: '0x5c60da1b' }, 'latest'])) : undefined) ??
+          (b ? slotAddress(await rpc('eth_call', [{ to: b, data: '0x5c60da1b' }, 'latest']).catch(() => undefined)) : undefined) ??
           slotAddress(zos) ??
           (size < 1500 && code.includes('a619486e') ? slotAddress(slot0) : undefined);
         if (target) running.push(target);
@@ -222,26 +240,28 @@ export async function resolve(provider: Provider, address: string, indicators: I
       const inner = slotAddress(await rpc('eth_getStorageAt', [running[0], SLOT_IMPL, 'latest']).catch(() => undefined));
       if (inner && !running.includes(inner)) running.push(inner);
     }
-    if (running.length) account.running = running.filter((r) => r !== account.delegate);
-    const hashed = [...(ownHash ? [a] : []), ...running];
-    const proofs = await Promise.all(hashed.map((x) => rpc('eth_getProof', [x, [], 'latest']).catch(() => undefined)));
-    const hashes = proofs
-      .map((p) => (p && typeof p === 'object' ? (p as Record<string, unknown>).codeHash : undefined))
+    const others = running.filter((r) => r !== account.delegate);
+    if (others.length) account.running = others;
+    const hashed = [...(account.state === 'contract' ? [a] : []), ...running];
+    const hashOf = async (x: string): Promise<unknown> => {
+      if (o.keccak256) return o.keccak256(x === a ? code : await getCode(x));
+      const p = await rpc('eth_getProof', [x, [], 'latest']);
+      return p && typeof p === 'object' ? (p as Record<string, unknown>).codeHash : undefined;
+    };
+    const hashes = (await Promise.all(hashed.map((x) => hashOf(x).catch(() => undefined))))
       .filter((h): h is string => typeof h === 'string' && /^0x[0-9a-fA-F]{64}$/.test(h))
       .map((h) => h.toLowerCase());
     if (hashes.length) account.code_hashes = [...new Set(hashes)];
-    if (account.running?.length === 0) delete account.running;
     return account;
-  } catch {
-    return { address: address.toLowerCase(), state: 'unknown' };
-  }
+  };
+  return within(read().catch((): Account => ({ address: a, state: 'unknown' })), o.timeoutMs ?? 3000, { address: a, state: 'unknown' });
 }
 
 // ---------------- the client ----------------
 
 class HttpError extends Error {
-  constructor(message: string, readonly status: number) {
-    super(message);
+  constructor(msg: string, readonly status: number) {
+    super(msg);
   }
 }
 
@@ -266,22 +286,33 @@ export function createClient(o: ClientOptions): Client {
   const now = o.now ?? Date.now;
   const sha256 = o.sha256 ?? webSha256;
   const verify = o.verify ?? webVerify;
+  const keys = o.publicKeys ?? [];
   const textSha = async (t: string) => sha256(new TextEncoder().encode(t));
   let loaded: Loaded | undefined;
+  let restoring: Promise<void> | undefined;
   let refreshing: Promise<void> | undefined;
   let lastError: string | undefined;
+  let failures = 0;
+  let retryAt = 0;
 
-  /** Accepts a manifest only when it is signed (unless allowed otherwise), not older than one seen, not expired. */
-  async function accept(manifestText: string, sig: string | undefined, seenSerial: number): Promise<Manifest> {
-    if (o.publicKey) {
-      if (!sig || !(await verify(o.publicKey, new TextEncoder().encode(manifestText), sig.trim()))) throw new Error('manifest signature does not verify');
+  /** Accepts an envelope (`{ manifest, sig }`) only when it is signed by a pinned key (unless allowed otherwise),
+   * its manifest not older than one seen and not expired. */
+  async function accept(envelopeText: string, seenSerial: number): Promise<Manifest> {
+    const env: unknown = JSON.parse(envelopeText);
+    const text = env && typeof env === 'object' ? (env as Record<string, unknown>).manifest : undefined;
+    const sig = env && typeof env === 'object' ? (env as Record<string, unknown>).sig : undefined;
+    if (typeof text !== 'string') throw new Error('not a signed manifest');
+    if (keys.length) {
+      const bytes = new TextEncoder().encode(text);
+      const ok = typeof sig === 'string' && (await Promise.all(keys.map((k) => verify(k, bytes, sig.trim()).catch(() => false)))).some(Boolean);
+      if (!ok) throw new Error('manifest signature does not verify');
     } else if (!o.allowUnsigned) {
-      throw new Error('no public key to check the dataset against (set publicKey, or allowUnsigned for development)');
+      throw new Error('no public key to check the dataset against (set publicKeys, or allowUnsigned for development)');
     }
-    const m: unknown = JSON.parse(manifestText);
+    const m: unknown = JSON.parse(text);
     if (!isManifest(m)) throw new Error('not a schema 1 snapshot manifest');
     if (m.serial < seenSerial) throw new Error(`manifest serial ${m.serial} is older than ${seenSerial}`);
-    if (new Date(m.expires_at).getTime() <= now()) throw new Error('the dataset has expired');
+    if (!(new Date(m.expires_at).getTime() > now())) throw new Error('the dataset has expired');
     return m;
   }
 
@@ -292,38 +323,45 @@ export function createClient(o: ClientOptions): Client {
     return s;
   }
 
-  async function fromStorage(): Promise<void> {
-    if (loaded || !o.storage) return;
-    const [mt, sig, st] = await Promise.all([o.storage.get('pqr.manifest'), o.storage.get('pqr.sig'), o.storage.get('pqr.snapshot')]);
-    if (!mt || !st) return;
-    const m = await accept(mt, sig ?? undefined, 0);
-    loaded = { manifest: m, snapshot: await snapshotOf(m, st), checkedAt: 0 };
+  /** The stored snapshot, read once however many checks ask for it at the same time. */
+  function fromStorage(): Promise<void> {
+    if (loaded || !o.storage) return Promise.resolve();
+    const st = o.storage;
+    restoring ??= (async () => {
+      const [env, snap, checked] = await Promise.all([st.get('pqr.envelope'), st.get('pqr.snapshot'), st.get('pqr.checked')]);
+      if (!env || !snap || loaded) return;
+      const m = await accept(env, 0);
+      loaded = { manifest: m, snapshot: await snapshotOf(m, snap), checkedAt: Number(checked) || 0 };
+    })()
+      .catch((e: unknown) => void (lastError = message(e)))
+      .finally(() => (restoring = undefined));
+    return restoring;
   }
 
   async function doRefresh(): Promise<void> {
     const seen = Math.max(loaded?.manifest.serial ?? 0, Number((await o.storage?.get('pqr.serial')) ?? 0) || 0);
-    const mt = await (await get(f, join(o.base, '/v1/manifest.json'), 10_000)).text();
-    const sig = o.publicKey ? await (await get(f, join(o.base, '/v1/manifest.json.sig'), 10_000)).text() : undefined;
-    const m = await accept(mt, sig, seen);
+    const env = await (await get(f, join(o.base, '/v1/manifest.signed.json'), 10_000)).text();
+    const m = await accept(env, seen);
     if (loaded && loaded.manifest.version === m.version) {
       loaded = { ...loaded, manifest: m, checkedAt: now() };
     } else {
       const st = await (await get(f, join(o.base, '/v1/data/' + encodeURIComponent(m.snapshot.path)), 60_000)).text();
       loaded = { manifest: m, snapshot: await snapshotOf(m, st), checkedAt: now() };
-      if (o.storage) {
-        await o.storage.set('pqr.snapshot', st);
-        await o.storage.set('pqr.manifest', mt);
-        if (sig) await o.storage.set('pqr.sig', sig);
-      }
+      await o.storage?.set('pqr.snapshot', st);
     }
+    await o.storage?.set('pqr.envelope', env);
     await o.storage?.set('pqr.serial', String(m.serial));
+    await o.storage?.set('pqr.checked', String(loaded.checkedAt));
     lastError = undefined;
+    failures = 0;
   }
 
   function refresh(): Promise<void> {
     refreshing ??= doRefresh()
       .catch((e: unknown) => {
-        lastError = e instanceof Error ? e.message : String(e);
+        lastError = message(e);
+        failures++;
+        retryAt = now() + Math.min(refreshMs, RETRY_MS * 2 ** (failures - 1));
       })
       .finally(() => {
         refreshing = undefined;
@@ -331,19 +369,23 @@ export function createClient(o: ClientOptions): Client {
     return refreshing;
   }
 
-  /** The snapshot to answer from now; a refresh runs in the background when it is due. */
+  /** The snapshot to answer from by `deadline`; a refresh runs in the background when it is due. */
   async function current(deadline: number): Promise<Loaded | undefined> {
-    if (!loaded) await fromStorage().catch((e: unknown) => (lastError = e instanceof Error ? e.message : String(e)));
-    if (!loaded || now() - loaded.checkedAt > refreshMs) {
+    if (!loaded) await within(fromStorage(), deadline - now(), undefined);
+    const due = !loaded || now() - loaded.checkedAt > refreshMs;
+    if (due && (now() >= retryAt || !loaded)) {
       const r = refresh();
-      if (!loaded) await Promise.race([r, new Promise((res) => setTimeout(res, Math.max(0, deadline - now())))]);
+      if (!loaded) await within(r, deadline - now(), undefined);
     }
     return loaded;
   }
 
+  /** The wallet's caps, and nothing this client does not know: an alert with an unknown level, time frame or
+   * surface is dropped, never promoted. */
   function capped(r: Report): Report {
     const max = o.maxLevel ? LEVELS.indexOf(o.maxLevel) : 0;
     const alerts = r.alerts
+      .filter((a) => LEVELS.includes(a.level) && WHENS.includes(a.when) && SURFACES.includes(a.surface))
       .filter((a) => !o.surfaces || o.surfaces.includes(a.surface))
       .map((a) => (LEVELS.indexOf(a.level) < max ? { ...a, level: LEVELS[max] } : a));
     const verdict = r.status === 'ok' ? (alerts.map((a) => a.level).sort((x, y) => LEVELS.indexOf(x) - LEVELS.indexOf(y))[0] ?? 'none') : undefined;
@@ -359,14 +401,14 @@ export function createClient(o: ClientOptions): Client {
       }
       const l = await current(deadline);
       if (!l) return unavailable(lastError ?? 'no dataset yet');
-      if (new Date(l.manifest.expires_at).getTime() <= now()) {
+      if (!(new Date(l.manifest.expires_at).getTime() > now())) {
         void refresh();
         return unavailable('the dataset has expired');
       }
       return capped(await decide(l.snapshot, l.manifest.version, req, textSha));
     } catch (e) {
       if (e instanceof BadRequest) return unavailable(`bad request: ${e.message}`);
-      return unavailable(e instanceof Error ? e.message : String(e));
+      return unavailable(message(e));
     }
   }
 

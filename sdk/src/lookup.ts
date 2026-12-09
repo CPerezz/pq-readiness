@@ -44,7 +44,7 @@ export interface Snapshot {
   chain_id: number;
   registry_commit: string;
   as_of: string;
-  changes: Record<string, { status: string; fork?: string }>;
+  changes: Record<string, { status: string }>;
   indicators: Indicator[];
   templates: Record<string, Template>;
   variants: Variant[][];
@@ -105,6 +105,15 @@ export function clip(s: string, n: number): string {
 
 const ROLE_WORD: Record<string, string> = { signer: 'signer', owner: 'owner', member: 'committee member', fixer: 'admin' };
 
+/** `{category}` in our words, never the card's (as in compose.rs). */
+const CATEGORY_WORDS: Record<string, string> = {
+  'quantum-exposure': 'quantum exposure',
+  'breaks-at-activation': 'would break if EIP-8151 activates',
+  'voided-by-migration': 'signatures it checks could be voided',
+  'migration-notice': 'a key it trusts must be replaced before it is turned off',
+};
+const categoryWords = (c: string) => (Object.prototype.hasOwnProperty.call(CATEGORY_WORDS, c) ? CATEGORY_WORDS[c] : 'registry finding');
+
 export function paramsFor(project: string, contract: string, key: string, role: string | undefined, note: string | undefined, category: string, date: string, count: number): Record<string, string> {
   const name = project === '' ? 'the contract' : clip(project, 32);
   return {
@@ -162,11 +171,19 @@ interface Subject {
   key: string;
 }
 
-function subjects(req: CheckRequest, state: string, delegate: string | undefined, intent: string): Subject[] {
+/** The subjects of a request, and how many optional ones (holdings, approvals, a signature's spenders) were left
+ * out because they are not addresses. */
+function subjects(req: CheckRequest, state: string, delegate: string | undefined, intent: string): [Subject[], number] {
   const addr = (field: string, v: unknown) => {
     const a = String(v).toLowerCase();
     if (!ADDRESS.test(a)) throw new BadRequest(`${field}: ${JSON.stringify(a)} is not a 0x-prefixed 20-byte address`);
     return a;
+  };
+  let skipped = 0;
+  const optional = (out: Subject[], context: string, via: string | undefined, v: unknown) => {
+    const a = typeof v === 'string' ? v.toLowerCase() : '';
+    if (ADDRESS.test(a)) out.push({ context, ...(via ? { via } : {}), key: a });
+    else skipped++;
   };
   const out: Subject[] = [{ context: 'self', key: addr('account.address', req.account.address) }];
   const runsCtx = state === 'delegated' || state === 'key-off' ? 'delegate' : 'self';
@@ -194,12 +211,12 @@ function subjects(req: CheckRequest, state: string, delegate: string | undefined
   const td = req.typed_data;
   if (td) {
     if (td.verifying_contract != null) out.push({ context: 'verifying', key: addr('typed_data.verifying_contract', td.verifying_contract) });
-    for (const a of td.addresses ?? []) out.push({ context: 'approved', via: 'message', key: addr('typed_data.addresses[]', a) });
+    for (const a of td.addresses ?? []) optional(out, 'approved', 'message', a);
   }
-  for (const h of req.holdings ?? []) out.push({ context: 'holding', key: addr('holdings[]', h) });
-  for (const h of req.approved ?? []) out.push({ context: 'approved', key: addr('approved[]', h) });
+  for (const h of req.holdings ?? []) optional(out, 'holding', undefined, h);
+  for (const h of req.approved ?? []) optional(out, 'approved', undefined, h);
   if (out.length > MAX_SUBJECTS) throw new BadRequest(`${out.length} subjects in one request (limit ${MAX_SUBJECTS})`);
-  return out;
+  return [out, skipped];
 }
 
 export function surface(context: string, intent: string): Alert['surface'] {
@@ -209,17 +226,17 @@ export function surface(context: string, intent: string): Alert['surface'] {
 
 export type Sha256 = (text: string) => Promise<string>;
 
-/** What changes when anything a user saw changes (as in compose.rs). */
-export function revInput(v: Variant, f: Finding): string {
-  return [v.level, v.when, v.template, f.id, f.severity, f.status, f.title, f.what_happens ?? '', f.team_action ?? ''].join('|');
+/** What changes when anything a user saw changes, and which findings fold into the line (as in compose.rs). */
+export function revInput(v: Variant, f: Finding, folded: string[]): string {
+  return [v.level, v.when, v.template, f.id, f.severity, f.status, f.title, f.what_happens ?? '', f.team_action ?? '', folded.join(',')].join('|');
 }
 
 export async function decide(s: Snapshot, version: string, req: CheckRequest, sha256: Sha256): Promise<Report> {
   const [state, delegate] = accountState(req.account, s.indicators);
   const intent = intentOf(req);
-  const subs = subjects(req, state, delegate, intent);
+  const [subs, skipped] = subjects(req, state, delegate, intent);
   const dataset = { version, registry_commit: s.registry_commit, as_of: s.as_of };
-  const coverage = { as_of: s.as_of, state_unknown: state === 'unknown', state };
+  const coverage = { as_of: s.as_of, state_unknown: state === 'unknown', state, ...(skipped ? { skipped } : {}) };
   if ((req.chain_id ?? 1) !== s.chain_id) return { schema: 1, status: 'unsupported_chain', dataset, coverage, alerts: [], findings: {} };
 
   const best = new Map<number, { v: Variant; sub: Subject; rel: Rel }>();
@@ -236,8 +253,9 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
       best.set(rel.f, { v, sub, rel });
     }
   }
-  // A finding through shared code says nothing new when the account's own card has the same pattern.
-  const own = new Set([...best].filter(([, x]) => x.rel.k === 'contract').map(([fi]) => s.findings[fi].pattern));
+  // A finding through shared code says nothing new when the account's own card (or its delegate's) has the same
+  // pattern.
+  const own = new Set([...best].filter(([, x]) => x.rel.k === 'contract' && (x.sub.context === 'self' || x.sub.context === 'delegate')).map(([fi]) => s.findings[fi].pattern));
   for (const [fi, x] of [...best]) if (x.rel.k === 'runs' && own.has(s.findings[fi].pattern)) best.delete(fi);
   const groups = new Map<string, { f: Finding; v: Variant; sub: Subject; rel: Rel }[]>();
   for (const [fi, x] of best) {
@@ -253,11 +271,11 @@ export async function decide(s: Snapshot, version: string, req: CheckRequest, sh
     items.sort((a, b) => rank(SEVERITY, a.f.severity) - rank(SEVERITY, b.f.severity) || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0));
     const { f, v, sub, rel } = items[0];
     const t = s.templates[v.template];
-    const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, f.category_name ?? f.category, f.as_of ?? '', items.length);
+    const params = paramsFor(f.project ?? '', f.address, sub.key, rel.r, rel.n, categoryWords(f.category), f.as_of ?? '', items.length);
     for (const it of items) findings[it.f.id] = it.f;
     alerts.push({
       id: `${f.id}:${sub.context}`,
-      rev: (await sha256(revInput(v, f))).slice(0, 12),
+      rev: (await sha256(revInput(v, f, items.map((x) => x.f.id)))).slice(0, 12),
       level: v.level,
       when: v.when,
       surface: surface(sub.context, intent),
