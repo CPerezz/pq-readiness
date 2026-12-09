@@ -133,7 +133,7 @@ Keep the five rules of [INTEGRATION.md](../INTEGRATION.md#hook-it-into-a-wallet)
 
 ## Testing your UI
 
-- `../spec/vectors.json` holds 79 requests, each with the whole report it gets on the sample data: feed the reports
+- `../spec/vectors.json` holds 77 requests, each with the whole report it gets on the sample data: feed the reports
   to your renderer.
 - They carry `info` and `warning` only. No request gives `critical` while EIP-8151 is a draft. To see what a
   scheduled EIP-8151 looks like, build the sample data with the status changed, from the repository root:

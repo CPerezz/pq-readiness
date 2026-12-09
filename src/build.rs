@@ -55,7 +55,7 @@ pub fn sha256_hex(b: &[u8]) -> String {
     Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// "tornado-cash" -> "Tornado Cash"; "0xbow" stays.
+/// "celer-network" -> "Celer Network"; "0xbow" stays.
 pub fn humanize(slug: &str) -> String {
     slug.split(['-', '_'])
         .filter(|w| !w.is_empty())

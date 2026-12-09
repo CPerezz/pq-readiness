@@ -26,15 +26,15 @@ ready to show: a level, a time frame, a headline and one action.
   </tr>
   <tr>
     <td valign="top"><img src="demo/shots/dash-vitalik.png" alt="A strip under the balance on Rabby's dashboard"></td>
-    <td valign="top"><img src="demo/shots/sign-tornado.png" alt="A row on the signing screen of a deposit"></td>
+    <td valign="top"><img src="demo/shots/sign-oxbow.png" alt="A row on the signing screen of a deposit"></td>
     <td valign="top"><img src="demo/shots/migrate-vitalik.png" alt="The checklist before turning the key off"></td>
   </tr>
   <tr>
     <td valign="top">A strip when a finding is linked to the account: the logic its EIP-7702 delegation runs
       accepts only its own key, a contract trusts its key as signer or owner, its wallet contract would stop
       working.</td>
-    <td valign="top">A row when the transaction reaches an affected contract, such as a deposit into a pool whose
-      proof verifier can never be replaced (Tornado Cash, 0xbow).</td>
+    <td valign="top">A row when the transaction reaches a contract with a finding, such as a deposit into 0xbow
+      Privacy Pools, whose proof verifiers a quantum computer could break.</td>
     <td valign="top">What to do first: move the tokens whose permits the old key could still sign, give the
       account's logic another key, have this key replaced where a contract stores it.</td>
   </tr>

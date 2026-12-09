@@ -325,7 +325,7 @@ test('typed data: the verifying contract and the spenders or operators of the me
 });
 
 test('links point at the pinned registry origin only', () => {
-  expect(learnMoreUrl({ address: '0xCE172CE1F20EC0B3728C9965470EAF994A03557A' })).toBe('https://ethereum.github.io/pq-chain-analysis/#0xce172ce1f20ec0b3728c9965470eaf994a03557a');
+  expect(learnMoreUrl({ address: '0xFD1E02B42694E845FBF28741E5CE9881507D9551' })).toBe('https://ethereum.github.io/pq-chain-analysis/#0xfd1e02b42694e845fbf28741e5ce9881507d9551');
   expect(learnMoreUrl({ address: 'javascript:alert(1)' })).toBe('https://ethereum.github.io/pq-chain-analysis/');
   expect(FOOTER).toContain('Nobody from this effort will ask');
 });

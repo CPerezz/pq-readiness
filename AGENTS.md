@@ -45,7 +45,7 @@ needs no network to decide.
 | `sdk/src/lookup.ts` | The decision (TypeScript). Must stay equal to `compose.rs` |
 | `sdk/src/index.ts` | The client: fetch, verify, store, refresh; `resolve`; helpers for showing an alert |
 | `sdk/src/types.ts` | Request and report types. Must stay equal to `model.rs` |
-| `spec/vectors.json` | 79 requests with the reports both implementations must give |
+| `spec/vectors.json` | 77 requests with the reports both implementations must give |
 | `spec/fixture/` | The sample release the vectors are decided on, frozen at 2026-12-09 |
 | `demo/` | Rabby patch (vendors `sdk/dist`), demo dapp, the tour that takes the screenshots |
 | `.github/workflows/feed.yml` | The hosted feed: every 15 minutes, build from the registry's `main`, publish with the feed key, deploy to GitHub Pages |

@@ -53,7 +53,7 @@ A finding is about one contract. A user is tied to it through a link from a key 
 | `contract` | address | The finding's own contract |
 | `runs` | address or code hash | Code that contract runs: its EIP-7702 delegate, its proxy implementation, the code hashes of its family (`code_family.csv.gz`) |
 | `party` | address | An account the finding's own checks name as having no code. Its role comes from the check's wording: `signer`, `owner` or `member` for a key the contract trusts, `recent` for the signer of the latest signature on record (a past transaction, not contract state). `fixer` is the finding's `admin`, so an admin hears that it can change the contract: the registry's site does not display that field, but the address is public on chain and in the registry's files |
-| `component` | address | A contract that relies on the finding's contract: another contract returns the finding's address from `verifier()`, `oracle()`, `lightClient()` and the like (the 19 Tornado Cash pools rely on one verifier) |
+| `component` | address | A contract that relies on the finding's contract: another contract returns the finding's address from `verifier()`, `oracle()`, `lightClient()` and the like |
 
 Zero, burn and precompile addresses are never parties, and neither are senders, relayers or sample holders of
 replayed transactions. Two curated files add what the findings do not carry, each row with evidence:

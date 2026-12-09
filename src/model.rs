@@ -30,7 +30,7 @@ pub struct Finding {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub impact: Option<String>,
     pub address: String,
-    /// The registry's project slug, humanised ("tornado-cash" -> "Tornado Cash"); the only name our sentences use.
+    /// The registry's project slug, humanised ("celer-network" -> "Celer Network"); the only name our sentences use.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub project: Option<String>,
     /// The deployer's contract name: shown by a wallet as such, never inside a sentence.

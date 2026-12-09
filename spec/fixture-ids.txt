@@ -39,7 +39,6 @@ update5g16verifier-ad61d88f-lottery-groth16
 usde-4c9edd58-permit-ecdsa-only
 usds-dc035d45-permit-ecdsa-first
 vault-816f7224-rotate-signer-before-migrating
-verifier-ce172ce1-forged-withdraw-proof
 walletsimple-bcdb686c-wallets-fixed-signers
 withdrawalverifier-022891f9-privacy-pool-groth16
 withdrawg16verifier-c043865f-lottery-groth16

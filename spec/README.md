@@ -130,10 +130,10 @@ Drop any alert whose level, time frame or surface you do not know. `chain_id` ot
 
 ## Vectors and sample data
 
-- `vectors.json`: 79 cases, each `{ name, request, expect }`, where `expect` is the whole report or `{ "error": … }`
+- `vectors.json`: 77 cases, each `{ name, request, expect }`, where `expect` is the whole report or `{ "error": … }`
   for a request that must be rejected.
 - `fixture/data/current/`: the release the cases are decided on (`manifest.json`, `manifest.signed.json`, the
-  snapshot), built from `fixture/registry.db`, a cut of the registry with the 46 findings of `fixture-ids.txt`. 45
+  snapshot), built from `fixture/registry.db`, a cut of the registry with the 45 findings of `fixture-ids.txt`. 44
   of them reach the snapshot; one has no link that a rule keeps.
 - `test-signing.key`, `test-signing.pub`: the key that signs the sample release. It is public: never pin it in
   anything real.
