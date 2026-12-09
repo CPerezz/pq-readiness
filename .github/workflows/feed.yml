@@ -87,7 +87,7 @@ jobs:
               --links links.tsv --facts facts.tsv --out "$1"
           }
           build "$RUNNER_TEMP/probe" > /dev/null
-          version=$(ls "$RUNNER_TEMP/probe" | sed 's/^[0-9]*-//')
+          version=$(basename "$RUNNER_TEMP"/probe/*-* | sed 's/^[0-9]*-//')
           mkdir data
           if curl -fsS "$BASE/v1/manifest.signed.json?t=$(date +%s)" -o "$RUNNER_TEMP/live.json"; then
             m=$(jq -r .manifest "$RUNNER_TEMP/live.json")
