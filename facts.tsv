@@ -17,7 +17,7 @@ centwallet-2b78a837-own-signature-only-exit	other_exit	Once all of a wallet's li
 escrow-v1-0-b221ac66-own-signature-only-exit	other_exit	or the seller alone after its timeout
 localethereumescrows-867ffb5a-own-signature-only-exit	other_exit	release and cancel stay open by direct call
 localethereumescrows-9f543912-own-signature-only-exit	other_exit	A party with real code can still call release or cancel but cannot ask for a dispute
-# party:<role>:<address>: a key the card says its contract trusts, which no check's words place (implementation reviews 3 and 4).
+# party:<role>:<address>: a key the card says its contract trusts, which no check's words place.
 account-79383f1a-rotate-signer-before-migrating	party:signer:0x2fd9a6ef47e02641cc1ebd78956dab26f565a8f8	runs user operations and admin changes on its one admin's ECDSA signature
 account-a2a4bcc3-rotate-signer-before-migrating	party:signer:0xdbf3c8664d01db4852b4ba47c741ee3599548b76	runs user operations and admin changes on its one admin's ECDSA signature
 contract-b0800fc3-signer-upgrade-only	party:owner:0xc2beeeda75bbd3fcf7297b76d960d95539da1fc6	accepts an operation only when its single stored owner signed it

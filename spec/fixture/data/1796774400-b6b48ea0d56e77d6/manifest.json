@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "8e0cd5063cd000b1",
+  "version": "b6b48ea0d56e77d6",
   "serial": 1796774400,
   "built_at": "2026-12-09T00:00:00Z",
   "expires_at": "2026-12-23T00:00:00Z",
@@ -9,9 +9,9 @@
   "registry_as_of": "2026-12-09T01:13:59+01:00",
   "layout": "snapshot",
   "snapshot": {
-    "path": "snapshot.8e0cd5063cd000b1.json",
-    "sha256": "8e0cd5063cd000b13974e208957b6a532f4337a697faa89f62ef9836c5c37d26",
-    "bytes": 102284
+    "path": "snapshot.b6b48ea0d56e77d6.json",
+    "sha256": "b6b48ea0d56e77d671d8bff6283207441710d3e33353537a9311581e7e02e343",
+    "bytes": 102368
   },
   "changes": {
     "eip-8151": {
@@ -33,10 +33,10 @@
     "variant_sets": 33
   },
   "inputs": {
-    "facts_sha256": "a1f3787746fc89f71119efdc253c36e4c90b6efe6a0d335387b325ed1d573252",
+    "facts_sha256": "dc475e4f03f4fd2eb8d9829b310e8bfb79daf5a25fdc755213019e12a543ebce",
     "families_sha256": "0be1cb57286a2d1d336a59bd67d3c7756b0920a69326e148c7c79b2ccf783499",
     "links_sha256": "7bb4ded02301e37521f48df8c4eaba01a8b7204484b9092016c35b12c4c464f4",
-    "rules_sha256": "e937d717e65435c06abb7164c29cc1c2a23a588ef5598f423e3a68875659fd2c",
-    "rules_version": "2026-12-09.8"
+    "rules_sha256": "2632aba5289f53b222040bebaf12bbf69449d11b291ac13fc266008d62055e4a",
+    "rules_version": "2026-12-09.9"
   }
 }

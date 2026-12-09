@@ -47,7 +47,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -209,7 +209,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -354,7 +354,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -452,7 +452,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -601,7 +601,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -692,7 +692,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "biz-235f7d42-7702-own-key-only": {
@@ -783,7 +783,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -832,7 +832,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
+          "action": "Have this key replaced among the contract's keys first. The registry finding says who can, and how.",
           "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 accepts signatures only from keys it stores, and this account is a signer. With the key off, under EIP-8151 (a draft), Orderly Network would refuse it.",
           "depends_on": [
             "eip-8151"
@@ -874,7 +874,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -924,7 +924,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how.",
+          "action": "It accepts this account again only once the key is replaced. The registry finding says who can replace it, and how.",
           "body": "As of 2026-11-18, Orderly Network at 0x816f...67e9 trusts this account as a signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) Orderly Network would refuse its signatures.",
           "depends_on": [
             "eip-8151"
@@ -966,7 +966,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -1057,7 +1057,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "10kworldcup-4c69dbc3-rotate-signer-before-migrating": {
@@ -1104,8 +1104,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Before turning this key off, move out what depends on it there. The registry card says what.",
-          "body": "As of 2026-11-18, Ownbit at 0x3e40...f754 trusts this account as an owner, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry card says how many.",
+          "action": "Before turning this key off, move out what depends on it there. The registry finding says what.",
+          "body": "As of 2026-11-18, Ownbit at 0x3e40...f754 trusts this account as an owner, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry finding says how many.",
           "depends_on": [
             "eip-8151"
           ],
@@ -1146,7 +1146,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ownbitmultisigproxy-3e408dfe-wallets-fixed-signers": {
@@ -1236,7 +1236,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1323,7 +1323,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -1409,7 +1409,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "proxy-225d3822-safe-owner-ecdsa-keys": {
@@ -1521,7 +1521,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1609,7 +1609,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1701,7 +1701,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -1792,7 +1792,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1881,7 +1881,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "verifier-ce172ce1-forged-withdraw-proof": {
@@ -1936,7 +1936,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -1965,7 +1965,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -1995,7 +1995,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -2062,7 +2062,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2148,8 +2148,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Before you turn this key off, read the registry card for what to finish there.",
-          "body": "Larva Labs at 0x7bd2...6bc7 accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry card says what still works without it.",
+          "action": "Before you turn this key off, read the registry finding for what to finish there.",
+          "body": "Larva Labs at 0x7bd2...6bc7 accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry finding says what still works without it.",
           "depends_on": [
             "eip-8151"
           ],
@@ -2190,7 +2190,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2242,8 +2242,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Read the registry card for what still works there.",
-          "body": "Larva Labs at 0x7bd2...6bc7 accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry card says what still works.",
+          "action": "Read the registry finding for what still works there.",
+          "body": "Larva Labs at 0x7bd2...6bc7 accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry finding says what still works.",
           "depends_on": [
             "eip-8151"
           ],
@@ -2284,7 +2284,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2336,8 +2336,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Before you turn this key off, read the registry card for what to finish there.",
-          "body": "Larva Labs at 0x7bd2...6bc7 accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry card says what still works without it.",
+          "action": "Before you turn this key off, read the registry finding for what to finish there.",
+          "body": "Larva Labs at 0x7bd2...6bc7 accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry finding says what still works without it.",
           "depends_on": [
             "eip-8151"
           ],
@@ -2377,7 +2377,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "meebits-7bd29408-own-signature-only-exit": {
@@ -2437,7 +2437,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -2466,7 +2466,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -2488,8 +2488,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Read the registry card for what can still be done there.",
-          "body": "This account's key is off, and the registry finds that funds it holds at the contract (0x7600...6341) could lock under EIP-8151 (a draft); the registry card says which and why.",
+          "action": "Read the registry finding for what can still be done there.",
+          "body": "This account's key is off, and the registry finds that funds it holds at the contract (0x7600...6341) could lock under EIP-8151 (a draft); its finding says which and why.",
           "depends_on": [
             "eip-8151"
           ],
@@ -2530,7 +2530,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "dex2-7600977e-entry-by-own-signature-only": {
@@ -2623,7 +2623,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "paymentchannels-affa8300-signature-rechecked": {
@@ -2718,7 +2718,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -2845,7 +2845,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -2893,8 +2893,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "As its admin, read the registry card before you change it.",
-          "body": "This account can change Orderly Network at 0x816f...67e9, which the registry lists. Its registry card says what an admin can do.",
+          "action": "As its admin, read the registry finding before you change it.",
+          "body": "This account can change Orderly Network at 0x816f...67e9, which the registry lists. Its registry finding says what an admin can do.",
           "depends_on": [
             "eip-8151"
           ],
@@ -2935,7 +2935,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -2991,7 +2991,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3017,7 +3017,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3042,7 +3042,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3102,7 +3102,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "vault-816f7224-rotate-signer-before-migrating": {
@@ -3207,7 +3207,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3239,7 +3239,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3303,7 +3303,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "stakedaavev3-4da27a54-signed-shortcut-lost": {
@@ -3396,7 +3396,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "safe-9fc3dc01-safe-owner-ecdsa-keys": {
@@ -3450,7 +3450,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3476,7 +3476,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3502,7 +3502,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3567,7 +3567,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3657,7 +3657,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-c448f7d8-fixed-signer": {
@@ -3713,7 +3713,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3739,7 +3739,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3766,7 +3766,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3828,7 +3828,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-fd1e02b4-fixed-gas-recovery": {
@@ -3889,7 +3889,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3919,7 +3919,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -3982,7 +3982,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4102,7 +4102,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "update11g16verifier-dbf505b7-lottery-groth16": {
@@ -4289,7 +4289,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "gpv2settlement-9008d19f-cow-order-sig-scheme-select": {
@@ -4395,7 +4395,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "commitmentverifier-a45aca86-privacy-pool-groth16": {
@@ -4508,7 +4508,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -4603,7 +4603,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "walletsimple-bcdb686c-wallets-fixed-signers": {
@@ -4652,8 +4652,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Before turning this key off, move out what depends on it there. The registry card says what.",
-          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f trusts this account as an owner, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry card says how many.",
+          "action": "Before turning this key off, move out what depends on it there. The registry finding says what.",
+          "body": "As of 2026-11-18, the contract at 0xbcdb...c78f trusts this account as an owner, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry finding says how many.",
           "depends_on": [
             "eip-8151"
           ],
@@ -4694,7 +4694,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "walletsimple-bcdb686c-wallets-fixed-signers": {
@@ -4784,7 +4784,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-59708733-owner-keys": {
@@ -4867,7 +4867,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-59708733-owner-keys": {
@@ -4953,7 +4953,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5000,7 +5000,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Check whether the contract still uses this key, and have it replaced first if so. The registry card says how.",
+          "action": "Check whether the contract still uses this key, and have it replaced first if so. The registry finding says how.",
           "body": "As of 2026-11-18, the latest signature check on record at the contract (0xc384...f1ef) recovered this account. If it still trusts this key, it would refuse it once the key is off, under EIP-8151 (a draft).",
           "depends_on": [
             "eip-8151"
@@ -5042,7 +5042,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5090,7 +5090,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Check whether the contract still uses this key. The registry card says how to replace it.",
+          "action": "Check whether the contract still uses this key. The registry finding says how to replace it.",
           "body": "As of 2026-11-18, the latest signature check on record at the contract (0xc384...f1ef) recovered this account, and the account's key is off. If the contract still trusts it, it would refuse its signatures under EIP-8151 (a draft).",
           "depends_on": [
             "eip-8151"
@@ -5132,7 +5132,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "singletonpaymasterv7-c384a264-rotate-signer-before-migrating": {
@@ -5179,7 +5179,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how.",
+          "action": "It accepts this account again only once the key is replaced. The registry finding says who can replace it, and how.",
           "body": "As of 2026-11-18, LayerZero at 0x0204...0775 trusts this account as a signer, and the account's ECDSA key is off. Under EIP-8151 (a draft) LayerZero would refuse its signatures.",
           "depends_on": [
             "eip-8151"
@@ -5221,7 +5221,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "dvn-02041731-rotate-signer-before-migrating": {
@@ -5269,7 +5269,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
+          "action": "Have this key replaced among the contract's keys first. The registry finding says who can, and how.",
           "body": "As of 2026-11-18, the contract at 0xb323...f3c5 accepts signatures only from keys it stores, and this account is a signer. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
           "depends_on": [
             "eip-8151"
@@ -5311,7 +5311,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "bridge-b323692b-rotate-signer-before-migrating": {
@@ -5399,7 +5399,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "dai-6b175474-permit-signature": {
@@ -5496,7 +5496,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "ambireaccount7702-66b71dc6-7702-own-key-only": {
@@ -5590,7 +5590,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {},
       "schema": 1,
@@ -5654,7 +5654,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "uni-1f9840a8-signed-shortcut-lost": {
@@ -5710,7 +5710,7 @@
     "expect": {
       "alerts": [
         {
-          "action": "Have this key replaced among the contract's keys first. The registry card says who can, and how.",
+          "action": "Have this key replaced among the contract's keys first. The registry finding says who can, and how.",
           "body": "As of 2026-11-18, the contract at 0xa3d5...d391 accepts signatures only from keys it stores, and this account is an owner. With the key off, under EIP-8151 (a draft), the contract would refuse it.",
           "depends_on": [
             "eip-8151"
@@ -5752,7 +5752,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "multisignwallet-a3d5699a-rotate-signer-before-migrating": {
@@ -5800,8 +5800,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Read the registry card for what still works there.",
-          "body": "Localethereum at 0x867f...ae06 accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry card says what still works.",
+          "action": "Read the registry finding for what still works there.",
+          "body": "Localethereum at 0x867f...ae06 accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry finding says what still works.",
           "depends_on": [
             "eip-8151"
           ],
@@ -5842,7 +5842,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "localethereumescrows-867ffb5a-own-signature-only-exit": {
@@ -5895,8 +5895,8 @@
     "expect": {
       "alerts": [
         {
-          "action": "Nothing to do today. Before you turn this key off, read the registry card.",
-          "body": "This account runs, or would run, logic (0x977c...5cd6) that signs with the account's own key. Under EIP-8151 (a draft), with the key off its signatures would stop counting; the registry card says what still moves its funds.",
+          "action": "Nothing to do today. Before you turn this key off, read the registry finding.",
+          "body": "This account runs, or would run, logic (0x977c...5cd6) that signs with the account's own key. Under EIP-8151 (a draft), with the key off its signatures would stop counting; the registry finding says what still moves its funds.",
           "depends_on": [
             "eip-8151"
           ],
@@ -5936,7 +5936,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "contract-431af7a9-7702-own-key-only": {
@@ -6024,7 +6024,7 @@
       "dataset": {
         "as_of": "2026-11-18",
         "registry_commit": "d02272d38dc0037284876f28f9ef4a61d733d057",
-        "version": "8e0cd5063cd000b1"
+        "version": "b6b48ea0d56e77d6"
       },
       "findings": {
         "qredowalletimplementation-1c6c390a-wallets-fixed-signers": {

@@ -1,4 +1,4 @@
-# What a link between an address and a registry card means for a wallet user, and in which words.
+# What a link between an address and a registry finding means for a wallet user, and in which words.
 #
 # The builder resolves these rules for every link (its kind and role, its card's category, pattern, severity and
 # impact) against every request (context, account state, intent): the first rule whose conditions all hold
@@ -32,7 +32,7 @@
 # never a deployer's contract name, never a link, never a request to sign or send. "Turn the key off" is the step;
 # a plain EIP-7702 delegation keeps the key working.
 
-version = "2026-12-09.8"
+version = "2026-12-09.9"
 
 [changes.eip-8151]
 status = "draft"
@@ -789,13 +789,13 @@ action = "Check which keys this logic holds for this account; your wallet can sh
 
 [template.own-key-liveness]
 headline = "This logic's signatures would stop counting once the key is off"
-body = "This account runs, or would run, logic ({key}) that signs with the account's own key. Under EIP-8151 (a draft), with the key off its signatures would stop counting; the registry card says what still moves its funds."
-action = "Nothing to do today. Before you turn this key off, read the registry card."
+body = "This account runs, or would run, logic ({key}) that signs with the account's own key. Under EIP-8151 (a draft), with the key off its signatures would stop counting; the registry finding says what still moves its funds."
+action = "Nothing to do today. Before you turn this key off, read the registry finding."
 
 [template.own-key-liveness-off]
 headline = "This logic's signatures would not count now that the key is off"
-body = "This account runs logic ({key}) that signs with the account's own key, and the key is off. Under EIP-8151 (a draft) its signatures would not count; the registry card says what still moves its funds."
-action = "Read the registry card for what still works."
+body = "This account runs logic ({key}) that signs with the account's own key, and the key is off. Under EIP-8151 (a draft) its signatures would not count; the registry finding says what still moves its funds."
+action = "Read the registry finding for what still works."
 
 [template.own-key-migrate]
 headline = "Turning the key off with this logic would lock this account"
@@ -810,12 +810,12 @@ action = "Point the account at logic that takes its new key, if your wallet offe
 [template.self-exposure]
 headline = "This account's contract relies on cryptography a quantum computer could break"
 body = "The registry lists this contract ({category}). A quantum computer could forge what it checks. No such computer exists today."
-action = "Nothing to do today. The registry card says what the contract's team can do."
+action = "Nothing to do today. The registry finding says what the contract's team can do."
 
 [template.self-exposure-same-code]
 headline = "Contracts with this code rely on cryptography a quantum computer could break"
 body = "Another contract running this code is in the registry ({category}). No quantum computer exists today."
-action = "Read the registry card to see whether the same applies here."
+action = "Read the registry finding to see whether the same applies here."
 
 [template.self-signers-fixed]
 headline = "This contract's signers cannot be replaced"
@@ -831,8 +831,8 @@ action = "Before a signer turns its key off, replace it among the contract's sig
 headline = "{Name} would no longer accept this account's key"
 body = "As of {date}, {name} at {contract} trusts this account as {a_role}, and the account's ECDSA key is off. Under EIP-8151 (a draft) {name} would refuse its signatures."
 body_many = "As of {date}, these contracts trust this account's key, and the key is off. Under EIP-8151 (a draft) they would refuse its signatures."
-action = "It accepts this account again only once the key is replaced. The registry card says who can replace it, and how."
-action_many = "Each accepts this account again only once the key is replaced. The registry cards say who can, and how."
+action = "It accepts this account again only once the key is replaced. The registry finding says who can replace it, and how."
+action_many = "Each accepts this account again only once the key is replaced. The registry findings say who can, and how."
 fold = true
 headline_many = "{count} contracts would no longer accept this account's key"
 
@@ -840,8 +840,8 @@ headline_many = "{count} contracts would no longer accept this account's key"
 headline = "{Name} would no longer accept this account's key, and cannot replace it"
 body = "As of {date}, {name} at {contract} trusts this account as {a_role}, nothing can replace that key, and the key is off. Under EIP-8151 (a draft) {name} would refuse its signatures."
 body_many = "As of {date}, these contracts trust this account's key, nothing can replace it, and the key is off. Under EIP-8151 (a draft) they would refuse its signatures."
-action = "Read the registry card for what can still be done there."
-action_many = "Read the registry cards for what can still be done there."
+action = "Read the registry finding for what can still be done there."
+action_many = "Read the registry findings for what can still be done there."
 fold = true
 headline_many = "{count} contracts that cannot replace this account's key would refuse it"
 
@@ -849,17 +849,17 @@ headline_many = "{count} contracts that cannot replace this account's key would 
 headline = "Replace this key at {name} before turning it off"
 body = "As of {date}, {name} at {contract} accepts signatures only from keys it stores, and this account is {a_role}. With the key off, under EIP-8151 (a draft), {name} would refuse it."
 body_many = "As of {date}, these contracts accept signatures only from keys they store, and this account is one of them. With the key off, under EIP-8151 (a draft), they would refuse it."
-action = "Have this key replaced among the contract's keys first. The registry card says who can, and how."
-action_many = "Have this key replaced at each contract first. The registry cards say who can, and how."
+action = "Have this key replaced among the contract's keys first. The registry finding says who can, and how."
+action_many = "Have this key replaced at each contract first. The registry findings say who can, and how."
 fold = true
 headline_many = "Replace this key at {count} contracts before turning it off"
 
 [template.party-migrate-fixed]
 headline = "{Name} cannot replace this key: act there before turning it off"
-body = "As of {date}, {name} at {contract} trusts this account as {a_role}, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry card says how many."
-body_many = "As of {date}, these contracts trust this account's key, and nothing can replace it. Once the keys each needs are off, under EIP-8151 (a draft), they would refuse them; the registry cards say how many."
-action = "Before turning this key off, move out what depends on it there. The registry card says what."
-action_many = "Before turning this key off, move out what depends on it at each contract. The registry cards say what."
+body = "As of {date}, {name} at {contract} trusts this account as {a_role}, and nothing can replace that key. Once the keys it needs are off, under EIP-8151 (a draft), it would refuse them; the registry finding says how many."
+body_many = "As of {date}, these contracts trust this account's key, and nothing can replace it. Once the keys each needs are off, under EIP-8151 (a draft), they would refuse them; the registry findings say how many."
+action = "Before turning this key off, move out what depends on it there. The registry finding says what."
+action_many = "Before turning this key off, move out what depends on it at each contract. The registry findings say what."
 fold = true
 headline_many = "{count} contracts cannot replace this key: act there before turning it off"
 
@@ -884,8 +884,8 @@ headline_many = "This account signed for {count} contracts in their latest recor
 headline = "Check {name} before turning this key off"
 body = "As of {date}, the latest signature check on record at {name} ({contract}) recovered this account. If it still trusts this key, it would refuse it once the key is off, under EIP-8151 (a draft)."
 body_many = "As of {date}, the latest signature check on record at these contracts recovered this account. If they still trust this key, they would refuse it once the key is off, under EIP-8151 (a draft)."
-action = "Check whether {name} still uses this key, and have it replaced first if so. The registry card says how."
-action_many = "Check whether each still uses this key, and have it replaced first if so. The registry cards say how."
+action = "Check whether {name} still uses this key, and have it replaced first if so. The registry finding says how."
+action_many = "Check whether each still uses this key, and have it replaced first if so. The registry findings say how."
 fold = true
 headline_many = "Check {count} contracts before turning this key off"
 
@@ -893,8 +893,8 @@ headline_many = "Check {count} contracts before turning this key off"
 headline = "{Name} may no longer accept this account's key"
 body = "As of {date}, the latest signature check on record at {name} ({contract}) recovered this account, and the account's key is off. If {name} still trusts it, it would refuse its signatures under EIP-8151 (a draft)."
 body_many = "As of {date}, the latest signature checks on record at these contracts recovered this account, and its key is off. If they still trust it, they would refuse its signatures under EIP-8151 (a draft)."
-action = "Check whether {name} still uses this key. The registry card says how to replace it."
-action_many = "Check whether each still uses this key. The registry cards say how to replace it."
+action = "Check whether {name} still uses this key. The registry finding says how to replace it."
+action_many = "Check whether each still uses this key. The registry findings say how to replace it."
 fold = true
 headline_many = "{count} contracts may no longer accept this account's key"
 
@@ -938,14 +938,14 @@ headline_many = "{count} contracts trust this account's key, which a quantum com
 [template.party-fixed-gas]
 headline = "A contract that trusts this key would stop working if EIP-8151 activates"
 body = "{Name} at {contract} checks this account's signatures with a fixed amount of gas, which EIP-8151 (a draft) would make too little."
-action = "Nothing for this key to do; the registry card says what the contract's team can do."
+action = "Nothing for this key to do; the registry finding says what the contract's team can do."
 
 [template.fixer]
 headline = "This account administers a contract with a registry finding"
-body = "This account can change {name} at {contract}, which the registry lists. Its registry card says what an admin can do."
-body_many = "This account can change {count} contracts the registry lists. Each one's registry card says what an admin can do."
-action = "As its admin, read the registry card before you change it."
-action_many = "As their admin, read their registry cards before you change them."
+body = "This account can change {name} at {contract}, which the registry lists. Its registry finding says what an admin can do."
+body_many = "This account can change {count} contracts the registry lists. Each one's registry finding says what an admin can do."
+action = "As its admin, read the registry finding before you change it."
+action_many = "As their admin, read their registry findings before you change them."
 fold = true
 headline_many = "This account administers {count} contracts with registry findings"
 
@@ -967,7 +967,7 @@ action = "Fine as a delegation. When you migrate, use logic that takes another k
 [template.delegate-exposure]
 headline = "This account's delegate relies on cryptography a quantum computer could break"
 body = "The wallet logic this account delegates to ({key}) is in the registry for quantum exposure. No such computer exists today."
-action = "Read the registry card; keep using logic your wallet supports."
+action = "Read the registry finding; keep using logic your wallet supports."
 
 [template.target-fixed-gas]
 headline = "{Name} would stop working if EIP-8151 activates"
@@ -994,13 +994,13 @@ action = "Withdraw or act there before you turn this key off."
 
 [template.own-signature-some]
 headline = "{Name} takes some requests only with this account's own signature"
-body = "{Name} at {contract} accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry card says what still works without it."
-action = "Before you turn this key off, read the registry card for what to finish there."
+body = "{Name} at {contract} accepts some of this account's requests only with its ECDSA signature. Under EIP-8151 (a draft) they would stop once the key is off; the registry finding says what still works without it."
+action = "Before you turn this key off, read the registry finding for what to finish there."
 
 [template.own-signature-some-off]
 headline = "Some requests at {name} would not work for this account"
-body = "{Name} at {contract} accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry card says what still works."
-action = "Read the registry card for what still works there."
+body = "{Name} at {contract} accepts some requests only with the account's own ECDSA signature, and this account's key is off. Under EIP-8151 (a draft) they would fail; the registry finding says what still works."
+action = "Read the registry finding for what still works there."
 
 [template.own-signature-locked]
 headline = "This account could no longer act at {name}"
@@ -1019,13 +1019,13 @@ action = "Use the contract's direct call instead of a signature."
 
 [template.entry-locked]
 headline = "Withdraw from {name} before turning this key off"
-body = "The registry finds that funds this account holds at {name} ({contract}) could lock once its key is off, under EIP-8151 (a draft); the registry card says which and why."
-action = "Withdraw what this account holds there before you turn this key off. The registry card says what still works."
+body = "The registry finds that funds this account holds at {name} ({contract}) could lock once its key is off, under EIP-8151 (a draft); its finding says which and why."
+action = "Withdraw what this account holds there before you turn this key off. The registry finding says what still works."
 
 [template.entry-locked-off]
 headline = "Funds at {name} could be locked for this account"
-body = "This account's key is off, and the registry finds that funds it holds at {name} ({contract}) could lock under EIP-8151 (a draft); the registry card says which and why."
-action = "Read the registry card for what can still be done there."
+body = "This account's key is off, and the registry finds that funds it holds at {name} ({contract}) could lock under EIP-8151 (a draft); its finding says which and why."
+action = "Read the registry finding for what can still be done there."
 
 [template.target-voided]
 headline = "{Name} re-checks signatures after others relied on them"
