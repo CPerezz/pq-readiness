@@ -1,118 +1,258 @@
 # pq-readiness
 
-What the post-quantum findings registry ([ethereum/pq-chain-analysis](https://github.com/ethereum/pq-chain-analysis))
-says about an address a wallet handles, a transaction or signature it is about to sign, or an account about to turn
-its ECDSA key off: alerts a wallet can show as they are. Design and its review history: [DESIGN.md](DESIGN.md).
+Tells a wallet which post-quantum findings are linked to its user, and what the user can do about each one.
 
-## For a wallet
+The [post-quantum findings registry](https://github.com/ethereum/pq-chain-analysis) lists the mainnet contracts that
+would stop working or lock funds under proposed protocol changes (EIP-8151, a draft), and the ones a quantum computer
+could forge. pq-readiness links those findings to what a wallet already knows: the account and the code it runs, the
+contracts that trust its key, the tokens it holds, the transaction or message it is about to sign. It returns alerts
+ready to show: a level, a time frame, a headline and one action.
+
+- **Private.** The wallet downloads one signed snapshot a day (1.3 MB gzipped) and decides on the device. No
+  address leaves it.
+- **Never in the way.** No call throws or blocks. When anything fails, the answer is "could not check".
+- **Small.** A TypeScript SDK with no dependencies, or one HTTP request from any language.
+
+> **Status: prototype.** Nobody hosts a dataset yet, so you [run your own](#run-it-yourself). EIP-8151 is a draft:
+> every alert that depends on it is a preview and says "would".
+
+## What a wallet can show
+
+[Rabby](https://github.com/RabbyHub/Rabby) with the SDK added, on real mainnet accounts. The whole change is one patch
+([demo/](demo/)).
+
+<table>
+  <tr>
+    <th width="33%">Opening the wallet</th>
+    <th width="33%">Before signing</th>
+    <th width="33%">Before turning the key off</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="demo/shots/dash-vitalik.png" alt="A strip under the balance on Rabby's dashboard"></td>
+    <td valign="top"><img src="demo/shots/sign-tornado.png" alt="A row on the signing screen of a deposit"></td>
+    <td valign="top"><img src="demo/shots/migrate-vitalik.png" alt="The checklist before turning the key off"></td>
+  </tr>
+  <tr>
+    <td valign="top">A strip when a finding is linked to the account: the logic its EIP-7702 delegation runs
+      accepts only its own key, a contract trusts its key as signer or owner, its wallet contract would stop
+      working.</td>
+    <td valign="top">A row when the transaction reaches an affected contract, such as a deposit into a pool whose
+      proof verifier can never be replaced (Tornado Cash, 0xbow).</td>
+    <td valign="top">What to do first: move the tokens whose permits the old key could still sign, give the
+      account's logic another key, have this key replaced where a contract stores it.</td>
+  </tr>
+</table>
+
+A note opens to a picture of who is tied to what, when it matters and one thing to do
+([screenshot](demo/shots/drawer-vitalik.png)). Nothing is shown when nothing applies, and nothing is ever
+shown as "safe".
+
+## Hook it into a wallet
+
+**1. Add the SDK.** It is not on npm yet. Build it from a checkout: ES modules and types, no runtime dependencies.
+
+```sh
+git clone https://github.com/CPerezz/pq-readiness && cd pq-readiness/sdk
+npm install && npm pack     # builds dist/ and writes pq-readiness-client-0.1.0.tgz
+```
+
+Then `npm install /path/to/pq-readiness-client-0.1.0.tgz` in your wallet, or copy `sdk/dist/` into your tree as the
+Rabby demo does.
+
+**2. Create one client** where your background code starts.
 
 ```ts
-import { createClient, resolve, FOOTER, learnMoreUrl } from '@pq-readiness/client';
+import { createClient, resolve, whyText, learnMoreUrl, FOOTER } from '@pq-readiness/client';
 
-const pq = createClient({ base: 'https://pq.example.org', publicKeys: [PINNED_ED25519_KEY], storage });
-
-const account = await resolve(provider, address, { keccak256 });   // delegate, running code: your own RPC
-const report = await pq.checkAccount(account, { holdings, approved }); // decided on the device
-// before signing:
-await pq.checkTransaction(account, { to, data, authorization_list });
-await pq.checkTypedData(account, typedData);
-// in your own "turn the key off" flow:
-await pq.checkMigration(account, { holdings, destination });
+const pq = createClient({
+  base: 'https://pq.example.org',             // the host that serves the signed snapshot
+  publicKeys: ['<Ed25519 public key, hex>'],  // pinned: other signers are refused
+  storage: {                                  // any async store for strings
+    get: async (key) => (await chrome.storage.local.get(key))[key],
+    set: (key, value) => chrome.storage.local.set({ [key]: value }),
+  },
+});
+void pq.refresh();                            // at start-up; downloads at most once a day
 ```
 
-Every call resolves within `timeoutMs` (default 1.5 s) with a report or `{ status: 'unavailable' }`; nothing
-throws. A report has `alerts` (each with `level` critical/warning/info, `when`, `surface`, `headline`, `body`,
-`action`, a stable `id` and a `rev` for dismissals, the `relation` that explains why this user sees it) and the
-`findings` they cite, and `coverage` (the account state it was decided for; `state_unknown` when the code could not
-be read; `skipped` for holdings or spenders that were not addresses). `verdict` is never a positive state. Render
-text as text; build links with `learnMoreUrl`; show `FOOTER` under any list of alerts. Caps: `maxLevel`, `surfaces`.
-Alerts with a level, time frame or surface the SDK does not know are dropped. Ethereum mainnet only.
+The snapshot is stored as one string of about 11 MB, so `chrome.storage.local` needs the `unlimitedStorage`
+permission; IndexedDB or a file work as well.
 
-Rules a wallet should keep (they are why the demo looks the way it does):
+**3. Ask at four moments.** `resolve` reads the account through your own RPC provider; every check then runs on the
+device.
 
-- A note never blocks a signature and never sits in the security engine's gate; it is a separate line labelled
-  "Quantum readiness" with its own mark, behind its own error boundary. Colour by level in the wallet's own palette
-  (red, orange, blue), never its "safe" green or its "blocked" colour.
-- Lead with a picture and an action, words on request: the demo's card shows a mark for what the note is about, who
-  is tied to what (you, the contract, the key, the token), when it matters and what to do; the body, the registry's
-  text and the card link sit behind "More details".
-- Signing screens show only `surface: 'signing'` alerts (what the action reaches); the account's own notes live on
-  the account view. While EIP-8151 is a draft, nothing that depends on it is above `info` outside the wallet's own
-  "turn the key off" flow (where it is at most `warning`); once it is scheduled, `critical` marks what locks or breaks
-  unless the user acts first. Quantum exposure depends on no draft: a deposit into a pool whose verifier cannot be
-  replaced (Tornado Cash, 0xbow) is a `warning` on the signing screen.
-- No alert means nothing to show: never a green "safe" state. `unavailable` means "could not check", never "clear".
-- Say why the user sees it: `whyText(alert, findings, labels)`; and how the cards were made: `provenance(alert, findings)` gives the state
-  date and the review over every card a folded line covers. The registry's severity rates the contract for its
-  team, not the user: keep it off the user's line. `REPORT_URL` is where a user reports a wrong note.
-- No buttons that sign, send or approve inside an alert; "Learn more" goes to the pinned registry origin only.
-- Dismissals are stored per account by `id` and shown again when `rev` changes.
-- Say when something could not be checked (`coverage.state_unknown`, holdings your wallet could not read).
+```ts
+const account = await resolve(provider, address);         // state, delegate, code it runs
 
-The SDK downloads one signed snapshot a day (about 1.3 MB gzipped, 11 MB as stored: give it storage that holds that,
-such as `chrome.storage.local` with `unlimitedStorage`, or IndexedDB) and looks everything up locally: nothing
-about the user leaves the device. `mode: 'api'` posts requests to the server instead, and trusts it: nothing in an
-API answer is signed.
-
-## Limits (say them when showing this)
-
-- The sentences are our templates over the registry's cards: every state read on 2026-11-18, every card written
-  with AI assistance, and "reviewed" means a second AI-assisted pass (8,364 of 9,340 cards have none). Hand samples
-  against the cards: 60 of 80 alerts backed in review 3, 76 of 93 in review 4 (17 of review 3's 20 then read true);
-  the classes review 4 found were fixed after it, and that sample has not been drawn again.
-- EIP-8151 is a draft and no key can be turned off on mainnet: every alert that depends on it is a preview. The
-  `warning` on a deposit into a pool whose verifier cannot be replaced depends on no draft.
-- A key the builder cannot place hears nothing: 74 cards about a stored signer name an account with no code and
-  link no key (`build` lists them; `facts.tsv` takes curated ones). No alert is not a clearance: the registry does
-  not cover every contract either.
-- The snapshot ships 5,129 admin links (card admins, marked "not shown" on the card page, public on chain): drop
-  them if the registry wants them unshown (DESIGN section 11).
-- Not decided or not built: who holds the signing key, a `notified` gate before a project's name appears, a built
-  package with types, JSON Schema next to `spec/README.md`.
-
-## Running it
-
-```
-# 1. the registry's SQLite copy, with its own importer
-uv run --with pyyaml python <registry>/tools/ingest.py <registry> registry.db
-# 2. a new release data/<serial>-<version>, with a diff against the published one; nothing is published yet
-cargo run --release -- build --registry-db registry.db --rules rules.toml --out data \
-  --families <registry>/studies/eip-8151-impact/results/code_family.csv.gz --links links.tsv --facts facts.tsv
-# 3. publish: it recomputes the diff against what is live and asks for --ack after a person read diff.json/diff.tsv
-cargo run --release -- keygen --out signing.key          # once; prints the public key wallets pin
-cargo run --release -- publish --data data --release <release> --sign-key signing.key --pubkey <hex>
-#    (two keys while rotating: --sign-key old.key,new.key --pubkey old,new)
-# 4. serve (reloads data/current every 30 s; only verified datasets with --pubkey)
-cargo run --release -- serve --data data --addr 0.0.0.0:8080 --pubkey <hex>
-# nothing changed today, or roll back: a new release of an existing snapshot, then publish it
-cargo run --release -- reissue --data data --release <release>
+await pq.checkAccount(account, { holdings, approved });   // when the wallet opens
+await pq.checkTransaction(account, { to, data });         // before signing a transaction
+await pq.checkTypedData(account, typedData);              // before signing EIP-712 data
+await pq.checkMigration(account, { holdings, approved }); // in your "turn the key off" flow
 ```
 
-A release expires 14 days after it is built; `publish` refuses one with less than three days left, and
-`/v1/health` says `days_to_expiry`. Build or reissue, then publish, at least weekly. Releases are never rewritten; a
-rollback is a reissue of the older release, which clients accept because its serial is higher. Whoever holds the
-signing key can make every pinning wallet say anything: keep it off the build host (DESIGN section 5).
+`provider` is your EIP-1193 provider (`{ request({ method, params }) }`). `holdings` and `approved` are the addresses
+of the tokens the account holds and of the spenders it approved, as your wallet already lists them; both are
+optional. Each call resolves within 1.5 s to `{ status: 'ok', alerts, findings, coverage }` or to
+`{ status: 'unavailable', reason }`. Most answers carry no alert.
 
-Endpoints: `POST /v1/check`, `GET /v1/health`, `GET /v1/manifest.signed.json` (the manifest's exact text and its
-signatures in one file), `GET /v1/manifest.json`, `GET /v1/data/<snapshot>`. All but the first two are static
-files of `data/current/` (a static host maps `/v1/data/<name>` and `/v1/<name>` to `data/current/<name>`).
+**4. Show the alerts.**
 
-## Layout
+```ts
+const report = await pq.checkTransaction(account, tx);
+if (report.status !== 'ok') return;        // could not check: show nothing, never "clear"
+
+for (const a of report.alerts.filter((a) => a.surface === 'signing')) {
+  render({
+    level: a.level,                        // 'critical' | 'warning' | 'info'
+    when: a.when,                          // 'now' | 'before-key-off' | 'before-fork' | ...
+    title: a.headline,                     // plain text, as are body and action
+    text: a.body,
+    todo: a.action,
+    why: whyText(a, report.findings),      // "This transaction calls 0x12d6...b8fc, which ..."
+    link: learnMoreUrl(report.findings[a.finding]),
+    dismissKey: `${a.id}:${a.rev}`,        // a dismissal lasts until rev changes
+  });
+}
+renderFooter(FOOTER);                      // the fixed line under every list of alerts
+```
+
+Five rules keep it safe to ship:
+
+1. A note never blocks or delays a signature, and no button inside it signs, sends or approves.
+2. No alert means nothing to show. Never a green "safe" state; `unavailable` means "could not check".
+3. Render text as text. Build links with `learnMoreUrl` only, and show `FOOTER` under every list of alerts.
+4. A signing screen shows only `surface: 'signing'` alerts. The account's own notes belong on the account view.
+5. Colour by `level` in your own palette, never with your "safe" green or your "blocked" colour.
+
+[sdk/README.md](sdk/README.md) has every option, the report's fields, the helpers, and how to
+[test your UI](sdk/README.md#testing-your-ui) against every level. The Rabby patch is a complete integration to copy
+from: one background service and one UI file.
+
+## From any other language
+
+Ask a server, which is one request:
+
+```sh
+curl -s http://127.0.0.1:8080/v1/check -H 'content-type: application/json' -d '{
+  "account": { "address": "0x1111111111111111111111111111111111111111", "state": "eoa" },
+  "tx": { "to": "0x12d66f87a04a9e220743712ce6d9bb1b5616b8fc" } }'
+```
+
+```json
+{ "schema": 1, "status": "ok", "verdict": "warning",
+  "alerts": [{
+    "level": "warning", "when": "long-term", "surface": "signing",
+    "headline": "This contract relies on a verifier a quantum computer could break, with no fix",
+    "body": "Its verifier is Tornado Cash's contract at 0xce17...557a, which cannot be ...",
+    "action": "If you deposit, plan to withdraw; do not keep funds here for the long term.",
+    "id": "verifier-ce172ce1-forged-withdraw-proof:target:signing", "rev": "c4b6a879135c",
+    "finding": "verifier-ce172ce1-forged-withdraw-proof" }],
+  "findings": { "verifier-ce172ce1-forged-withdraw-proof": {
+    "title": "Quantum-forged proofs could empty Tornado Cash pools that use this verifier",
+    "severity": "CRITICAL", "...": "..." } },
+  "coverage": { "state": "eoa", "state_unknown": false, "as_of": "2026-11-18" } }
+```
+
+(Shortened where `...` stands; [spec/README.md](spec/README.md) has every field.) The server sees the address and
+nothing in its answer is signed. To keep what the SDK gives, fetch the two static files and decide on the device:
+that is one page to implement, [spec/README.md](spec/README.md), with 79 cases to pass in `spec/vectors.json`.
+
+## Run it yourself
+
+The repository carries sample data (45 findings) and a test key that anyone can sign with:
+
+```sh
+cargo build --release && alias pqready=./target/release/pqready
+
+pqready build --registry-db spec/fixture/registry.db --families spec/fixture/code_family.csv.gz \
+  --rules rules.toml --links links.tsv --facts facts.tsv --out data
+PUB=$(cat spec/test-signing.pub)
+pqready publish --data data --ack --sign-key spec/test-signing.key --pubkey $PUB
+pqready serve --data data --pubkey $PUB       # http://127.0.0.1:8080
+```
+
+Point the SDK at `http://127.0.0.1:8080` with the contents of `spec/test-signing.pub` as its public key, or run the
+`curl` above. One report without a server:
+
+```sh
+pqready check --data data --address 0xfd1e02b42694e845fbf28741e5ce9881507d9551 --state contract
+```
+
+For every finding, build from the registry and sign with your own key:
+
+```sh
+git clone https://github.com/ethereum/pq-chain-analysis registry
+uv run --with pyyaml python registry/tools/ingest.py registry registry.db
+pqready keygen --out signing.key              # once; prints the public key wallets pin
+pqready build --registry-db registry.db \
+  --families registry/studies/eip-8151-impact/results/code_family.csv.gz \
+  --rules rules.toml --links links.tsv --facts facts.tsv --out data
+pqready publish --data data --sign-key signing.key --pubkey <public key>
+```
+
+`publish` takes the newest release. When the change needs a person to look, it stops and names the release's
+`diff.json`; pass `--ack` once you have read it. The first publish always needs it, since everything is new.
+
+A release expires after 14 days, so renew it at least weekly: build again, or when no finding changed run
+`pqready reissue --data data`, which writes a new release of the live snapshot. Then publish with the same command.
+
+Any static host can serve the two files of `data/current/` under `/v1/`; `pqready serve` adds `POST /v1/check` and
+`GET /v1/health`. [ARCHITECTURE.md](ARCHITECTURE.md#releases) covers hosting, rollback, key rotation and who should
+hold the key.
+
+## How it works
+
+```mermaid
+flowchart LR
+  R["findings registry"] --> B["pqready build<br>links + rules.toml"]
+  B --> P["pqready publish<br>a person signs the release"]
+  P --> H["static host<br>or pqready serve"]
+  H -- "signed snapshot, once a day" --> S["SDK in the wallet<br>decides on the device"]
+  H -- "POST /v1/check" --> A["clients without the SDK"]
+```
+
+- **Build** links each finding to the addresses and code hashes it concerns (the contract, the logic an account
+  delegates to, the keys a contract trusts, the pools that rely on a verifier) and resolves `rules.toml` into
+  ready-made answers per link: which level, time frame and sentence, for which account state and intent.
+- **Publish** signs the release with Ed25519 after a person has read what changed. Releases are never rewritten and
+  carry a serial, so a rollback is a new release that clients accept.
+- **The SDK** checks the signature and the hash, keeps the snapshot, and answers with set lookups. It holds no rule
+  logic, so an old SDK cannot misread new rules. Every sentence is one of our templates with a few safe parameters;
+  registry text travels as data and never enters a sentence.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the data model, every kind of alert, the failure modes and the security model.
+
+## Limits
+
+- The findings are the registry's: written with AI assistance from chain state read on 2026-11-18, and 8,364 of the
+  9,340 have no second review (`provenance()` says which, per alert). A hand check found 76 of 93 alerts fully backed
+  by their finding. Its causes were fixed and the check has not been repeated, so expect some that are not.
+- EIP-8151 is a draft, and no account can turn its ECDSA key off on mainnet today.
+- No alert is not a clearance. The registry does not cover every contract, and 74 findings about a stored signer
+  name a key that `build` cannot link, so that key hears nothing.
+- Ethereum mainnet only.
+- Not decided: who hosts the dataset and holds its signing key, and two questions about what to show
+  ([ARCHITECTURE.md](ARCHITECTURE.md#open-decisions)).
+
+An alert that looks wrong is a finding to correct: open an issue in the
+[registry](https://github.com/ethereum/pq-chain-analysis/issues). A fault that someone could use today, as opposed to
+one that needs a quantum computer or a protocol change, goes to the registry privately, through its Security tab.
+
+## Repository
 
 | Path | What |
 |---|---|
-| `rules.toml` | Relevance rules, protocol-change caps, account-state indicators, every sentence users see |
-| `links.tsv` | Curated links (contracts that rely on a finding's contract where no card check shows it), each with evidence anyone can re-run |
-| `facts.tsv` | Curated facts about cards the registry has no field for yet (logic that takes other keys), each with the card's own words |
-| `src/` | `build` (registry to snapshot), `compose` (request to report), `serve`, `sign`, `dataset` |
-| `sdk/` | TypeScript client, zero dependencies: `resolve`, snapshot and API modes, the same lookup |
-| `spec/` | Fixture dataset and `vectors.json`: expected reports both implementations must give. `test-signing.key` signs the fixture only: never anything real |
-| `demo/` | The Rabby integration demo |
+| `sdk/` | The TypeScript SDK |
+| `src/` | `pqready` (Rust): `build`, `publish`, `reissue`, `serve`, `check`, `keygen` |
+| `rules.toml` | Every rule and every sentence a user can see |
+| `links.tsv`, `facts.tsv` | Curated links and facts the findings do not carry, each with its evidence |
+| `spec/` | The protocol, the sample data, and the cases both implementations must pass |
+| `demo/` | The Rabby patch, a demo dapp, and the screenshots |
+| `AGENTS.md` | Orientation for coding agents (`CLAUDE.md` points at it) |
 
-## Checks
+```sh
+cargo test             # the builder, the release flow, the decision on every case
+cd sdk && bun test     # the SDK on the same cases, and its behaviour on a failing network
+```
 
-```
-cargo test                      # unit tests, the builder's self-check, the vectors
-cd sdk && bun test              # the SDK against the same vectors, and its network behaviour
-sh spec/make-fixture.sh FULL.db CODE_FAMILY.csv.gz && UPDATE_VECTORS=1 cargo test --test vectors   # after a rules change: review the diff
-```
+Released under [CC0-1.0](LICENSE).
