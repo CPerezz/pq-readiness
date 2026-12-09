@@ -19,8 +19,9 @@ Rabby is MIT-licensed; the patch's context lines are Rabby's code.
 
 ## Run it
 
-1. A server with every finding. Build `registry.db` and the release as the main README says ("Run it yourself",
-   the second block), but sign with the test key and serve on port 8787, which is what the patch pins
+1. A server with every finding. Build `registry.db` and the release as
+   [INTEGRATION.md](../INTEGRATION.md#run-it-yourself) says (its second block), but sign with the test key and serve
+   on port 8787, which is what the patch pins
    (`PQ_READINESS_PUBLIC_KEYS` and `PQ_READINESS_BASE` in the service file):
 
    ```sh

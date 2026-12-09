@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Orientation for a coding agent. [README.md](README.md) is the integrator's view, [ARCHITECTURE.md](ARCHITECTURE.md)
-the design, [spec/README.md](spec/README.md) the protocol.
+Orientation for a coding agent. [README.md](README.md) is the overview, [INTEGRATION.md](INTEGRATION.md) the
+integrator's guide, [ARCHITECTURE.md](ARCHITECTURE.md) the design, [spec/README.md](spec/README.md) the protocol.
 
 ## What this is
 
@@ -66,7 +66,7 @@ snapshot from disk and calls it) and `createClient(...)` the client.
 
 ## Hooking a wallet or an app in
 
-README.md, "Hook it into a wallet", is the four steps and the five rules; `sdk/README.md` is the API. A complete
+INTEGRATION.md, "Hook it into a wallet", is the four steps and the five rules; `sdk/README.md` is the API. A complete
 example is `demo/rabby.patch`: `src/background/service/pqReadiness/index.ts` is the wiring (one client, `resolve`,
 the four checks, dismissals) and `src/ui/component/PQReadiness/index.tsx` the UI. A backend that cannot hold the
 snapshot posts the same request to `/v1/check`.
@@ -84,7 +84,7 @@ snapshot posts the same request to `/v1/check`.
 - Say only what the finding backs. A fact the finding does not carry goes in `facts.tsv` with the finding's own
   words, which `build` checks.
 - A finding in the snapshot has its public fields only: no checks, no reviewer notes, no `admin` field. The admin's
-  address does appear as the key of a `party` link with role `fixer` (an open decision, ARCHITECTURE.md).
+  address does appear as the key of a `party` link with role `fixer`, so an admin hears it can change the contract.
 - Rust and TypeScript give the same report for the same request. A change to one is a change to both, to
   `spec/README.md`, and to the vectors.
 - Releases are never rewritten. A client refuses a lower serial, an expired manifest and a signature no pinned key
@@ -114,7 +114,7 @@ cargo clippy --all-targets
 ## Gotchas
 
 - The sample release in `spec/fixture/` has a frozen clock and expires on 2026-12-23. Tests pass their own clock. To
-  serve something the SDK accepts after that, build and publish a fresh release (README, "Run it yourself").
+  serve something the SDK accepts after that, build and publish a fresh release (INTEGRATION.md, "Run it yourself").
 - `spec/test-signing.key` is public. It signs sample data only.
 - `publish` takes the newest release and `reissue` the live one unless `--release` names another. `publish` wants
   `--ack` on a first release and whenever the diff needs a person to look.

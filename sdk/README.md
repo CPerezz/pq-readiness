@@ -122,7 +122,7 @@ written for the contract's team: show it labelled as such, never as your own wor
 | `FOOTER` | The fixed line under every list of alerts: nobody will ask for keys, signatures, approvals or transactions |
 | `REPORT_URL` | Where a user reports a note that looks wrong |
 
-Keep the five rules of the [main README](../README.md#hook-it-into-a-wallet), and two more:
+Keep the five rules of [INTEGRATION.md](../INTEGRATION.md#hook-it-into-a-wallet), and two more:
 
 - Keep the notes out of your security engine's gate: their own label and mark, behind their own error boundary.
 - Lead with the headline and the action. The Rabby demo keeps `body` and the registry's text behind "More details".

@@ -1,7 +1,8 @@
 # Architecture
 
 How pq-readiness turns registry findings into the alerts a wallet shows. To hook a wallet in, read
-[README.md](README.md). For the wire format and the exact decision procedure, read [spec/README.md](spec/README.md).
+[INTEGRATION.md](INTEGRATION.md). For the wire format and the exact decision procedure, read
+[spec/README.md](spec/README.md).
 
 ## Principles
 
@@ -51,7 +52,7 @@ A finding is about one contract. A user is tied to it through a link from a key 
 |---|---|---|
 | `contract` | address | The finding's own contract |
 | `runs` | address or code hash | Code that contract runs: its EIP-7702 delegate, its proxy implementation, the code hashes of its family (`code_family.csv.gz`) |
-| `party` | address | An account the finding's own checks name as having no code. Its role comes from the check's wording: `signer`, `owner` or `member` for a key the contract trusts, `recent` for the signer of the latest signature on record (a past transaction, not contract state). `fixer` is the finding's `admin` |
+| `party` | address | An account the finding's own checks name as having no code. Its role comes from the check's wording: `signer`, `owner` or `member` for a key the contract trusts, `recent` for the signer of the latest signature on record (a past transaction, not contract state). `fixer` is the finding's `admin`, so an admin hears that it can change the contract: the registry's site does not display that field, but the address is public on chain and in the registry's files |
 | `component` | address | A contract that relies on the finding's contract: another contract returns the finding's address from `verifier()`, `oracle()`, `lightClient()` and the like (the 19 Tornado Cash pools rely on one verifier) |
 
 Zero, burn and precompile addresses are never parties, and neither are senders, relayers or sample holders of
@@ -213,9 +214,6 @@ wallets (`publicKeys: [old, new]`), then drop the old one.
 ## Open decisions
 
 - **Hosting and custody.** Nobody hosts a dataset or holds a production key yet.
-- **Admin links.** The snapshot carries 5,129 links from a contract's `admin` address to its finding, so that an
-  admin can be told "you can change this contract". The registry's site does not display that field, though the
-  addresses are public on chain and in the registry's files. Ship them or drop them.
 - **Outreach first.** Whether an alert may name a project before its team has been told (a `notified` date per
   finding would gate it).
 
